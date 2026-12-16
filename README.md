@@ -6,7 +6,7 @@ Os jogos de hoje:
 
 - **Cobrinha.** Uma cobra-do-milho num jardim, com cinco modos (Clássico, Contra o relógio, Pedregulho, Turbo e Zen), velocidade de 1 a 9 e ciclo de dia e noite.
 - **Pega-pega.** Num galpão, você tem um minuto para montar o esconderijo levantando caixas e rampas e mais um minuto para fugir do pegador, que só consegue empurrar.
-- **Abismo.** Tiro em primeira pessoa numa estação de pesquisa escura, iluminada pela lanterna presa na arma. Os bichos são modelos 3D montados e animados por código, com sombra no chão e sangue que mancha o piso. No fim, atrás da porta azul, fica o ninho da Rainha: a porta se tranca, ela cospe leques de ácido, solta filhotes da barriga e avança de carga, e o painel de saída só destrava quando ela cai. Nome, mapa, desenhos e sons são originais.
+- **Abismo.** Tiro em primeira pessoa numa estação de pesquisa escura, iluminada pela lanterna presa na arma. Os bichos são modelos 3D montados e animados por código, com sombra no chão e sangue que mancha o piso. No fim, atrás da porta azul, fica o ninho da Rainha: a porta se tranca, ela cospe leques de ácido, solta filhotes da barriga e avança de carga, e o painel de saída só destrava quando ela cai. Nome, mapa, desenhos e sons são originais. O quarto passa pelo Bairro Turbo: trânsito rodando, entrar e sair do carro, as quatro missões, a guarda chegando e desistindo.
 
 Os recordes e as configurações ficam salvos no navegador de quem joga.
 
@@ -18,7 +18,7 @@ Com o GitHub Pages ligado (Settings > Pages, publicando a partir de um branch, p
 
 ## Como os arquivos se juntam
 
-Cada jogo tem o seu arquivo: `cobrinha.html`, `pega-pega.html` e `abismo.html`. O `hub.html` é o gabinete com o menu. O `build.js` junta tudo:
+Cada jogo tem o seu arquivo: `cobrinha.html`, `pega-pega.html`, `abismo.html` e `bairro-turbo.html`. O `hub.html` é o gabinete com o menu. O `build.js` junta tudo:
 
 ```
 node build.js
@@ -42,9 +42,10 @@ Os `harness*.js` testam a lógica dos jogos no Node, sem navegador. Rode de dent
 node harness.js cobrinha.html
 node harness3.js
 node harness5.js
+node harness6.js
 ```
 
-O primeiro passa pelos cinco modos da Cobrinha e pelas configurações. O segundo testa esconderijos do Pega-pega contra o pegador. O terceiro confere no Abismo se os cartões e a saída são alcançáveis, as portas, o tiro, os monstros e a luta com a Rainha (porta trancada, ataques, saída liberada depois que ela cai). Ele desenha cada quadro também, então demora cerca de um minuto.
+O primeiro passa pelos cinco modos da Cobrinha e pelas configurações. O segundo testa esconderijos do Pega-pega contra o pegador. O terceiro confere no Abismo se os cartões e a saída são alcançáveis, as portas, o tiro, os monstros e a luta com a Rainha (porta trancada, ataques, saída liberada depois que ela cai). Ele desenha cada quadro também, então demora cerca de um minuto. O quarto passa pelo Bairro Turbo: trânsito rodando, entrar e sair do carro, as quatro missões, a guarda chegando e desistindo.
 
 O `harness2.js` foi escrito para a primeira versão do Pega-pega e não roda sozinho com a atual. Ele continua aqui porque o `harness3.js` usa a preparação dele.
 

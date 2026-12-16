@@ -6,7 +6,8 @@ const dir = __dirname;
 const GAMES = [
   { id: 'cobrinha', file: 'cobrinha.html', fn: 'mountCobrinha' },
   { id: 'pega-pega', file: 'pega-pega.html', fn: 'mountPegaPega' },
-  { id: 'abismo', file: 'abismo.html', fn: 'mountAbismo' }
+  { id: 'abismo', file: 'abismo.html', fn: 'mountAbismo' },
+  { id: 'bairro-turbo', file: 'bairro-turbo.html', fn: 'mountBairroTurbo' }
 ];
 
 function once(src, from, to, label) {
