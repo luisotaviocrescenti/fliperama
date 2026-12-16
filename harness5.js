@@ -45,7 +45,7 @@ const at = (x, y) => Math.floor(y) * lv.W + Math.floor(x);
 const r0 = reach(9, 19, false, false), r1 = reach(9, 19, true, false), r2 = reach(9, 19, true, true);
 console.log('cartão vermelho alcançável sem chaves:', r0.has(at(3.5, 20.5)));
 console.log('cartão azul só com o vermelho:', !r0.has(at(28.5, 13.5)) && r1.has(at(28.5, 13.5)));
-console.log('chega na frente da alavanca só com os dois:', !r1.has(at(24.5, 21.5)) && r2.has(at(24.5, 21.5)));
+console.log('chega na frente da alavanca só com os dois:', !r1.has(at(24.5, 27.5)) && r2.has(at(24.5, 27.5)));
 // 3) jogar 10 s com teclas aleatórias
 A.click({ act: 'play' });
 const keysList = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowRight'];
@@ -79,6 +79,26 @@ const E = makeEnv(); E.click({ act: 'play' }); s = E.snap().st;
 Object.assign(s.p, { x: 14.5, y: 6.5, a: 0 });
 E.key('KeyE'); E.run(100); console.log('porta vermelha sem cartão:', s.msg);
 s.p.red = true; E.key('KeyE'); E.run(800); console.log('com cartão abriu:', s.doors[6 * 32 + 15].open.toFixed(2));
-// 8) alavanca
-Object.assign(s.p, { x: 24.5, y: 21.5, a: Math.PI / 2 });
-E.key('KeyE'); console.log('alavanca → fase', E.snap().phase);
+// 8) alavanca: travada enquanto a Rainha vive
+for (const f of s.foes) if (!f.boss) f.dead = true;
+Object.assign(s.p, { x: 24.5, y: 27.5, a: Math.PI / 2 });
+E.key('KeyE'); E.key('KeyE', true); console.log('alavanca com a Rainha viva → fase', E.snap().phase, '|', s.msg);
+// 9) chefão: entrar no ninho fecha a porta, a Rainha ataca, morrer libera a porta e a saída
+const Q = makeEnv(); Q.click({ act: 'play' }); s = Q.snap().st;
+for (const f of s.foes) if (!f.boss) f.dead = true;
+const qn = s.boss;
+Object.assign(s.p, { x: 25.5, y: 17.5, a: Math.PI / 2, hp: 100, armor: 100, bullets: 200, shells: 50, have: [true, true, true], weapon: 2 });
+Q.run(200);
+const bd = s.doors[15 * 32 + 25];
+console.log('entrou no ninho: luta começou?', s.bossOn, '| porta trancada?', bd.lock, '| Rainha acordada?', qn.state !== 'idle');
+qn.hp = qn.maxHp * .5;
+const kinds = new Set();
+for (let t = 0; t < 12000 && Q.snap().phase === 'play'; t += 100) { Q.run(100); if (qn.attackKind) kinds.add(qn.attackKind); if (s.p.hp < 40) s.p.hp = 100; }
+console.log('ataques da Rainha em 12 s:', [...kinds].join(', '), '| filhotes:', s.brood, '| tiros no ar:', s.shots.length);
+qn.hp = Math.min(qn.hp, 30); s.p.a = Math.atan2(qn.y - s.p.y, qn.x - s.p.x);
+Q.key('KeyF'); for (let t = 0; t < 3000 && !qn.dead; t += 100) { Q.run(100); s.p.a = Math.atan2(qn.y - s.p.y, qn.x - s.p.x); } Q.key('KeyF', true);
+Q.run(1500);
+console.log('Rainha morta?', qn.dead, '| porta destrancada?', bd.lock === null, '| manchas no chão:', s.fdecN, '| gotas no ar:', s.parts.length);
+for (const f of s.foes) f.dead = true;
+Object.assign(s.p, { x: 24.5, y: 27.5, a: Math.PI / 2 });
+Q.key('KeyE'); console.log('alavanca depois da Rainha → fase', Q.snap().phase);
