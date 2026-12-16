@@ -4994,7 +4994,8 @@ function mountBairroTurbo(data) {
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
   let sound = store.get('bairro.sound', true) !== false;
-  let steerMode = store.get('bairro.direcao', 'facil') === 'classica' ? 'classica' : 'facil';
+  // padrão: setas como num carro (cima acelera, lados viram). O modo Apontar vira o carro sozinho para a seta.
+  let steerMode = store.get('bairro.direcao', 'classica') === 'facil' ? 'facil' : 'classica';
   let coins = Math.max(0, store.get('bairro.moedas', 0) | 0);
   let starsGot = store.get('bairro.estrelas', []);
   if (!Array.isArray(starsGot)) starsGot = [];
@@ -5540,7 +5541,7 @@ function mountBairroTurbo(data) {
     }
     c.drv = 'player'; c.v = 0; c.path = [];
     st.pl.car = c; beep('door');
-    if (!st.tipDrive) { st.tipDrive = true; toast(steerMode === 'facil' ? 'Aperte a seta para onde quer ir.' : 'Cima acelera, baixo freia, lados viram.'); }
+    if (!st.tipDrive) { st.tipDrive = true; toast(steerMode === 'facil' ? 'Aperte a seta para onde quer ir.' : '▲ acelera, ▼ freia e dá ré, ◀ ▶ viram.'); }
   }
   function exitCar() {
     const c = st.pl.car;
@@ -6174,7 +6175,8 @@ function mountBairroTurbo(data) {
         '<li><span class="n">3</span><span><b>Guarda.</b> Bater e assustar as pessoas também dá apito. Fuja até a viatura perder você ou passe na Pintura. Se ela te parar, tem multa.</span></li>' +
         '</ol>' +
         '<p class="small">Tem ' + STARS.length + ' estrelas douradas escondidas pelos quarteirões. Você já achou ' + starsGot.length + '.</p>' +
-        '<div class="row"><span class="label">Direção</span><div class="seg" role="group">' + seg('steer', [['facil', 'Fácil'], ['classica', 'Clássica']], steerMode) + '</div></div>' +
+        '<div class="row"><span class="label">Direção</span><div class="seg" role="group">' + seg('steer', [['classica', 'Normal'], ['facil', 'Apontar']], steerMode) + '</div></div>' +
+        '<p class="small">' + (steerMode === 'classica' ? 'Normal: ▲ acelera, ▼ freia e dá ré, ◀ ▶ viram o volante.' : 'Apontar: aperte a seta para onde quer ir e o carro vira sozinho para lá.') + '</p>' +
         '<div class="row"><span class="label">Som</span><div class="seg" role="group">' + seg('sound', [[true, 'Ligado'], [false, 'Desligado']], sound) + '</div></div>' +
         '<div class="btns">' + btn('play', 'Jogar', 'primary') + '</div></div>';
     } else if (phase === 'paused') {
