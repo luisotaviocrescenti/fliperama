@@ -1297,6 +1297,65 @@ canvas { display: block; }
     for (let i = 0; i < seg; i++) { const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU; quad(m, p(a0, r0), p(a1, r0), p(a1, r1), p(a0, r1), col, [0, 1, 0]); }
   }
   const flat = (m, x0, z0, x1, z1, y, col) => quad(m, [x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], col, [0, 1, 0]);
+  // formas arredondadas, com sombreado suave (cada ponto tem a sua própria normal)
+  const vx = (m, p, n, col) => m.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2]);
+  function smooth(m, pt, seg, rings, col) {
+    for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
+      const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
+      vx(m, a[0], a[1], col); vx(m, b[0], b[1], col); vx(m, c[0], c[1], col);
+      vx(m, a[0], a[1], col); vx(m, c[0], c[1], col); vx(m, d[0], d[1], col);
+    }
+  }
+  const dir = (i, j, seg, rings) => { const th = i / seg * TAU, ph = -Math.PI / 2 + j / rings * Math.PI; return [Math.cos(th) * Math.cos(ph), Math.sin(ph), Math.sin(th) * Math.cos(ph)]; };
+  // caixa de cantos redondos: um raio r em todas as quinas
+  function rbox(m, x0, y0, z0, x1, y1, z1, col, r, seg, rings) {
+    seg = seg || 12; rings = rings || 8;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hy = (y1 - y0) / 2, hz = (z1 - z0) / 2;
+    r = Math.min(r, hx, hy, hz);
+    const ix = hx - r, iy = hy - r, iz = hz - r;
+    smooth(m, (i, j) => {
+      const d = dir(i, j, seg, rings);
+      return [[cx + clamp(d[0] * 1e4, -ix, ix) + d[0] * r, cy + clamp(d[1] * 1e4, -iy, iy) + d[1] * r, cz + clamp(d[2] * 1e4, -iz, iz) + d[2] * r], d];
+    }, seg, rings, col);
+  }
+  function sball(m, cx, cy, cz, rx, ry, rz, col, seg, rings) {
+    seg = seg || 12; rings = rings || 8;
+    smooth(m, (i, j) => {
+      const d = dir(i, j, seg, rings), n = [d[0] / rx, d[1] / ry, d[2] / rz], l = Math.hypot(n[0], n[1], n[2]);
+      return [[cx + d[0] * rx, cy + d[1] * ry, cz + d[2] * rz], [n[0] / l, n[1] / l, n[2] / l]];
+    }, seg, rings, col);
+  }
+  // roda: cilindro deitado ao longo de Z, com a borda arredondada
+  function wheel(m, cx, cy, cz, r, w, col, hub) {
+    const seg = 10, p = (a, rr, z) => [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, z];
+    for (let i = 0; i < seg; i++) {
+      const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU, n0 = [Math.cos(a0), Math.sin(a0), 0], n1 = [Math.cos(a1), Math.sin(a1), 0];
+      for (const [za, zb] of [[cz - w / 2 + .03, cz + w / 2 - .03]]) {
+        vx(m, p(a0, r, za), n0, col); vx(m, p(a1, r, za), n1, col); vx(m, p(a1, r, zb), n1, col);
+        vx(m, p(a0, r, za), n0, col); vx(m, p(a1, r, zb), n1, col); vx(m, p(a0, r, zb), n0, col);
+      }
+      for (const sz of [-1, 1]) {
+        const z = cz + sz * w / 2, zi = cz + sz * (w / 2 - .03);
+        const e0 = [n0[0] * .6, n0[1] * .6, sz * .8], e1 = [n1[0] * .6, n1[1] * .6, sz * .8];
+        vx(m, p(a0, r, zi), e0, col); vx(m, p(a1, r, zi), e1, col); vx(m, p(a1, r - .04, z), e1, col);
+        vx(m, p(a0, r, zi), e0, col); vx(m, p(a1, r - .04, z), e1, col); vx(m, p(a0, r - .04, z), e0, col);
+        const hc = hub || col;
+        vx(m, [cx, cy, z], [0, 0, sz], hc); vx(m, p(a0, r - .04, z), [0, 0, sz], sz > 0 ? hc : col); vx(m, p(a1, r - .04, z), [0, 0, sz], sz > 0 ? hc : col);
+      }
+    }
+  }
+  // prédio de cantos redondos: paredes retas e um quarto de cilindro em cada quina
+  function rprism(m, x0, z0, x1, z1, y0, y1, r, wall, roof) {
+    const cs = [[x1 - r, z1 - r, 0], [x0 + r, z1 - r, Math.PI / 2], [x0 + r, z0 + r, Math.PI], [x1 - r, z0 + r, Math.PI * 1.5]], seg = 5, pts = [];
+    for (const [cx, cz, a0] of cs) for (let k = 0; k <= seg; k++) { const a = a0 + k / seg * Math.PI / 2; pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, Math.cos(a), Math.sin(a)]); }
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      vx(m, [a[0], y0, a[1]], [a[2], 0, a[3]], wall); vx(m, [b[0], y0, b[1]], [b[2], 0, b[3]], wall); vx(m, [b[0], y1, b[1]], [b[2], 0, b[3]], wall);
+      vx(m, [a[0], y0, a[1]], [a[2], 0, a[3]], wall); vx(m, [b[0], y1, b[1]], [b[2], 0, b[3]], wall); vx(m, [a[0], y1, a[1]], [a[2], 0, a[3]], wall);
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      vx(m, [cx, y1, cz], [0, 1, 0], roof); vx(m, [b[0], y1, b[1]], [0, 1, 0], roof); vx(m, [a[0], y1, a[1]], [0, 1, 0], roof);
+    }
+  }
 
   function upload(arr) {
     if (!gl || !arr.length) return null;
@@ -1309,10 +1368,10 @@ canvas { display: block; }
   /* a cidade, em pedaços de um quarteirão para só desenhar o que está perto */
   function treeAt(m, cx, cz, s, rnd, base) {
     s = s || 1;
-    box(m, cx - .12 * s, base === undefined ? .1 : base, cz - .12 * s, cx + .12 * s, 1.3 * s, cz + .12 * s, rgb('#7a5534'));
     const g = (rnd ? rnd() : .5) * .1;
-    ball(m, cx, 2.05 * s, cz, .95 * s, .85 * s, [.19 + g, .48 + g, .21]);
-    ball(m, cx - .25 * s, 2.55 * s, cz - .15 * s, .55 * s, .5 * s, [.3 + g, .6 + g, .28]);
+    cyl(m, cx, cz, base === undefined ? .1 : base, 1.3 * s, .13 * s, .1 * s, rgb('#7a5534'), 8, false);
+    sball(m, cx, 2.05 * s, cz, .95 * s, .85 * s, .95 * s, [.19 + g, .48 + g, .21], 8, 5);
+    sball(m, cx - .25 * s, 2.55 * s, cz - .15 * s, .55 * s, .5 * s, .55 * s, [.3 + g, .6 + g, .28], 8, 5);
   }
   function buildingAt(m, b) {
     const rnd = mulberry(b.seed), x0 = b.x, z0 = b.y, x1 = b.x + b.w, z1 = b.y + b.h, H = b.h3;
@@ -1320,7 +1379,7 @@ canvas { display: block; }
     const win = b.style === 'tower' ? rgb('#9fd0f0') : rgb('#fff0bf'), winD = rgb('#2c3a48');
     if (b.style === 'house') {
       const h = 2.1, red = rgb('#c4573f'), redD = rgb('#a8432f');
-      box(m, x0 + .15, .1, z0 + .15, x1 - .15, h, z1 - .15, wall, 'nsew');
+      rprism(m, x0 + .15, z0 + .15, x1 - .15, z1 - .15, .1, h, .25, wall, wall);
       // telhado de duas águas
       const ex = .1, ry = h + 1.3, zm = (z0 + z1) / 2, dz = zm - z0 + ex, l = Math.hypot(dz, 1.3);
       quad(m, [x0 - ex, h, z0 - ex], [x0 - ex, ry, zm], [x1 + ex, ry, zm], [x1 + ex, h, z0 - ex], red, [0, dz / l, -1.3 / l]);
@@ -1332,23 +1391,21 @@ canvas { display: block; }
       for (const wx of [x0 + .5, x1 - .5]) box(m, wx - .22, .9, z1 - .17, wx + .22, 1.5, z1 - .12, win, 's');
       return;
     }
-    box(m, x0, .1, z0, x1, H, z1, wall, 'nsew');
-    flat(m, x0, z0, x1, z1, H, roof);
-    // mureta no teto
-    const pc = mulC(col, .7);
-    box(m, x0, H, z0, x1, H + .25, z0 + .15, pc); box(m, x0, H, z1 - .15, x1, H + .25, z1, pc);
-    box(m, x0, H, z0, x0 + .15, H + .25, z1, pc); box(m, x1 - .15, H, z0, x1, H + .25, z1, pc);
+    const R = b.style === 'tower' ? .9 : .45;
+    rprism(m, x0, z0, x1, z1, .1, H, R, wall, roof);
+    // beiral arredondado no teto
+    rprism(m, x0 - .06, z0 - .06, x1 + .06, z1 + .06, H - .05, H + .18, R + .06, mulC(col, .72), mulC(col, .85));
     // janelas nas quatro paredes
     const special = b.label && b.style !== 'stadium';
     const rows = [];
     for (let y = special ? 2.9 : 1.2; y + .8 < H - .2; y += 1.3) rows.push(y);
     for (const y of rows) {
-      for (let x = x0 + .5; x < x1 - .2; x += 1) {
+      for (let x = x0 + .5 + (R > .5 ? 1 : 0); x < x1 - .2 - (R > .5 ? 1 : 0); x += 1) {
         const lit = rnd() < .75 ? win : winD;
         box(m, x - .25, y, z1, x + .25, y + .75, z1 + .03, lit, 's');
         box(m, x - .25, y, z0 - .03, x + .25, y + .75, z0, rnd() < .75 ? win : winD, 'n');
       }
-      for (let z = z0 + .5; z < z1 - .2; z += 1) {
+      for (let z = z0 + .5 + (R > .5 ? 1 : 0); z < z1 - .2 - (R > .5 ? 1 : 0); z += 1) {
         box(m, x1, y, z - .25, x1 + .03, y + .75, z + .25, rnd() < .75 ? win : winD, 'e');
         box(m, x0 - .03, y, z - .25, x0, y + .75, z + .25, rnd() < .75 ? win : winD, 'w');
       }
@@ -1385,7 +1442,7 @@ canvas { display: block; }
   }
   function lampAt(m, x, z) {
     cyl(m, x, z, .1, 3.1, .06, .05, rgb('#3a3f46'), 6);
-    box(m, x - .1, 3.05, z - .1, x + .1, 3.25, z + .1, rgb('#fff6c8'));
+    sball(m, x, 3.15, z, .14, .12, .14, rgb('#fff6c8'), 8, 5);
   }
   function buildChunk(ci, cj) {
     const m = [], x0 = ci * P, y0 = cj * P, x1 = Math.min(MW, x0 + P), y1 = Math.min(MW, y0 + P);
@@ -1465,45 +1522,46 @@ canvas { display: block; }
   function buildMeshes() {
     meshes.outside = buildOutside();
     for (let cj = 0; cj * P < MW; cj++) for (let ci = 0; ci * P < MW; ci++) buildChunk(ci, cj);
-    // carro, com a frente para +X
+    // carro arredondado, com a frente para +X
     let m = [];
-    box(m, -.85, .22, -.45, .85, .6, .45, paint(0));
-    box(m, -.52, .6, -.4, .3, .96, .4, paint(0, .94));
-    box(m, -.48, .66, -.41, .26, .9, .41, DARK, 'ns');
-    box(m, .3, .64, -.36, .32, .92, .36, DARK, 'e');
-    box(m, -.54, .66, -.36, -.52, .9, .36, DARK, 'w');
-    for (const sx of [-.52, .52]) for (const sz of [-1, 1]) box(m, sx - .19, 0, sz > 0 ? .34 : -.47, sx + .19, .38, sz > 0 ? .47 : -.34, BLACK);
-    box(m, .85, .24, -.43, .91, .36, .43, GRAY); box(m, -.91, .24, -.43, -.85, .36, .43, GRAY);
-    box(m, .85, .44, -.4, .87, .54, -.24, paint(1)); box(m, .85, .44, .24, .87, .54, .4, paint(1));
-    box(m, -.87, .44, -.4, -.85, .54, -.24, paint(2)); box(m, -.87, .44, .24, -.85, .54, .4, paint(2));
+    rbox(m, -.88, .2, -.46, .88, .62, .46, paint(0), .17, 10, 6);
+    rbox(m, -.55, .5, -.4, .32, 1.0, .4, paint(0, .94), .16, 10, 6);
+    rbox(m, -.5, .66, -.415, .27, .92, .415, DARK, .1, 8, 4);
+    rbox(m, .2, .64, -.36, .345, .93, .36, DARK, .08, 8, 4);
+    rbox(m, -.575, .66, -.36, -.45, .92, .36, DARK, .08, 8, 4);
+    for (const sx of [-.52, .52]) for (const sz of [-.4, .4]) wheel(m, sx, .2, sz, .2, .16, BLACK, GRAY);
+    rbox(m, .8, .22, -.44, .93, .38, .44, GRAY, .07, 8, 4); rbox(m, -.93, .22, -.44, -.8, .38, .44, GRAY, .07, 8, 4);
+    sball(m, .86, .48, -.3, .04, .065, .085, paint(1), 6, 4); sball(m, .86, .48, .3, .04, .065, .085, paint(1), 6, 4);
+    sball(m, -.86, .48, -.3, .04, .055, .08, paint(2), 6, 4); sball(m, -.86, .48, .3, .04, .055, .08, paint(2), 6, 4);
     meshes.car = upload(m);
     m = [];
-    box(m, -.3, .3, -.46, .3, .5, .46, rgb('#2f5fb0'), 'ns');
-    box(m, -.25, .96, -.32, .05, 1.02, .32, BLACK);
-    box(m, -.22, 1.02, -.3, .02, 1.14, -.02, paint(0)); box(m, -.22, 1.02, .02, .02, 1.14, .3, paint(1));
+    rbox(m, -.32, .3, -.47, .32, .52, .47, rgb('#2f5fb0'), .08, 8, 4);
+    rbox(m, -.26, .97, -.33, .06, 1.05, .33, BLACK, .04, 8, 4);
+    sball(m, -.1, 1.07, -.17, .11, .07, .13, paint(0), 8, 4); sball(m, -.1, 1.07, .17, .11, .07, .13, paint(1), 8, 4);
     meshes.police = upload(m);
     m = [];
-    box(m, -.25, .96, -.2, .05, 1.18, .2, rgb('#f5c518'));
-    box(m, -.255, 1.02, -.12, .055, 1.1, .12, BLACK, 'ew');
+    rbox(m, -.25, .96, -.2, .05, 1.2, .2, rgb('#f5c518'), .08, 8, 4);
+    rbox(m, -.26, 1.03, -.12, .06, 1.12, .12, BLACK, .03, 8, 4);
     meshes.taxi = upload(m);
-    // pessoa, olhando para +X; as cores 0, 1 e 2 são camiseta, pele e cabelo
+    // pessoa arredondada, olhando para +X; as cores 0, 1 e 2 são camiseta, pele e cabelo
     m = [];
-    box(m, -.1, .55, -.17, .1, 1.0, .17, paint(0));
-    box(m, -.06, .6, -.25, .06, .98, -.17, paint(0, .9)); box(m, -.06, .6, .17, .06, .98, .25, paint(0, .9));
-    box(m, -.05, .5, -.25, .05, .6, -.17, paint(1)); box(m, -.05, .5, .17, .05, .6, .25, paint(1));
-    box(m, -.11, 1.0, -.11, .11, 1.24, .11, paint(1));
-    box(m, -.12, 1.18, -.12, .1, 1.29, .12, paint(2)); box(m, -.13, 1.0, -.12, -.1, 1.25, .12, paint(2));
-    box(m, .11, 1.11, -.07, .115, 1.15, -.03, DARK, 'e'); box(m, .11, 1.11, .03, .115, 1.15, .07, DARK, 'e');
+    rbox(m, -.12, .52, -.18, .12, 1.0, .18, paint(0), .1, 8, 6);
+    rbox(m, -.06, .58, -.27, .06, .98, -.16, paint(0, .92), .055, 8, 4); rbox(m, -.06, .58, .16, .06, .98, .27, paint(0, .92), .055, 8, 4);
+    sball(m, 0, .54, -.22, .055, .055, .055, paint(1), 6, 4); sball(m, 0, .54, .22, .055, .055, .055, paint(1), 6, 4);
+    sball(m, 0, 1.13, 0, .135, .14, .135, paint(1), 10, 6);
+    sball(m, -.025, 1.18, 0, .145, .12, .145, paint(2), 10, 6);
+    sball(m, .12, 1.14, -.05, .018, .025, .018, DARK, 6, 4); sball(m, .12, 1.14, .05, .018, .025, .018, DARK, 6, 4);
     meshes.person = upload(m);
-    m = []; box(m, .08, 1.23, -.11, .24, 1.26, .11, paint(2)); meshes.cap = upload(m);
-    m = []; box(m, -.05, 0, -.13, .05, .56, -.02, rgb('#2b3a55')); meshes.legL = upload(m);
-    m = []; box(m, -.05, 0, .02, .05, .56, .13, rgb('#2b3a55')); meshes.legR = upload(m);
+    m = []; sball(m, -.01, 1.21, 0, .15, .09, .15, paint(2), 10, 6); rbox(m, .06, 1.2, -.11, .25, 1.24, .11, paint(2), .02, 8, 4); meshes.cap = upload(m);
+    m = []; rbox(m, -.055, 0, -.14, .055, .58, -.02, rgb('#2b3a55'), .05, 8, 4); rbox(m, -.06, 0, -.14, .09, .07, -.02, rgb('#2b2f36'), .03, 8, 4); meshes.legL = upload(m);
+    m = []; rbox(m, -.055, 0, .02, .055, .58, .14, rgb('#2b3a55'), .05, 8, 4); rbox(m, -.06, 0, .02, .09, .07, .14, rgb('#2b2f36'), .03, 8, 4); meshes.legR = upload(m);
     m = [];
-    box(m, -.18, .1, -.08, .14, .26, .08, paint(0));
-    box(m, .12, .18, -.08, .28, .34, .08, paint(0));
-    box(m, .14, .34, -.07, .18, .4, -.03, paint(0)); box(m, .14, .34, .03, .18, .4, .07, paint(0));
-    box(m, -.32, .2, -.02, -.18, .24, .02, paint(0)); box(m, -.34, .24, -.02, -.3, .38, .02, paint(0));
-    box(m, .28, .24, -.05, .285, .28, -.02, DARK, 'e'); box(m, .28, .24, .02, .285, .28, .05, DARK, 'e');
+    sball(m, -.02, .2, 0, .18, .09, .085, paint(0), 6, 4);
+    sball(m, .2, .27, 0, .085, .08, .08, paint(0), 6, 4);
+    sball(m, .19, .36, -.045, .025, .04, .02, paint(0), 6, 4); sball(m, .19, .36, .045, .025, .04, .02, paint(0), 6, 4);
+    cyl(m, -.2, 0, .18, .38, .025, .02, paint(0), 6);
+    sball(m, .28, .28, -.03, .01, .014, .01, DARK, 6, 4); sball(m, .28, .28, .03, .01, .014, .01, DARK, 6, 4);
+    for (const [lx, lz] of [[-.12, -.05], [-.12, .05], [.09, -.05], [.09, .05]]) cyl(m, lx, lz, 0, .14, .025, .025, paint(0), 6);
     meshes.cat = upload(m);
     // joia: um diamante de oito faces que gira
     m = [];
@@ -1515,25 +1573,25 @@ canvas { display: block; }
     meshes.gem = upload(m);
     // arma de brinquedo em blocos (cor 0 é o detalhe), com a ponta para +X
     m = [];
-    box(m, -.06, -.04, -.035, .2, .05, .035, rgb('#3a3f46')); box(m, .2, -.02, -.025, .3, .03, .025, paint(0));
-    box(m, -.05, -.16, -.03, .03, -.04, .03, rgb('#2b2f36')); box(m, -.04, .05, -.02, .12, .08, .02, paint(0, .8));
+    rbox(m, -.06, -.04, -.035, .2, .05, .035, rgb('#3a3f46'), .025, 8, 6); rbox(m, .18, -.02, -.025, .31, .03, .025, paint(0), .02, 8, 6);
+    rbox(m, -.05, -.16, -.03, .03, -.02, .03, rgb('#2b2f36'), .02, 8, 6); rbox(m, -.04, .04, -.02, .12, .085, .02, paint(0, .8), .015, 8, 6);
     meshes.gun = upload(m);
     m = [];
-    box(m, -.25, 0, -.18, .25, .3, .18, WHITE); box(m, -.06, .3, -.14, .06, .31, .14, rgb('#e0453a'), 't'); box(m, -.14, .3, -.05, .14, .31, .05, rgb('#e0453a'), 't');
+    rbox(m, -.25, 0, -.18, .25, .3, .18, WHITE, .07); box(m, -.06, .3, -.14, .06, .31, .14, rgb('#e0453a'), 't'); box(m, -.14, .3, -.05, .14, .31, .05, rgb('#e0453a'), 't');
     box(m, -.1, .3, -.03, .1, .36, .03, GRAY);
     meshes.kit = upload(m);
-    m = []; box(m, -.2, -.04, -.04, .2, .04, .04, paint(0)); meshes.bolt = upload(m);
-    m = []; ball(m, 0, 0, 0, .5, .45, rgb('#d8d8d8'), 6); meshes.puff = upload(m);
+    m = []; sball(m, 0, 0, 0, .2, .045, .045, paint(0), 8, 4); meshes.bolt = upload(m);
+    m = []; sball(m, 0, 0, 0, .5, .45, .5, rgb('#d8d8d8'), 10, 6); meshes.puff = upload(m);
     m = []; ring(m, 0, 0, .14, .95, 1.15, paint(0)); meshes.ring = upload(m);
     m = []; cyl(m, 0, 0, 0, 3.5, 1.05, 1.05, paint(0), 20, false); meshes.beam = upload(m);
-    m = []; cyl(m, 0, 0, 0, .7, 0, .5, paint(0), 8, paint(0, .8)); box(m, -.15, .7, -.15, .15, 1.3, .15, paint(0)); meshes.drop = upload(m);
+    m = []; cyl(m, 0, 0, 0, .7, 0, .5, paint(0), 8, paint(0, .8)); cyl(m, 0, 0, .7, 1.3, .14, .14, paint(0), 10); meshes.drop = upload(m);
     m = [];
     box(m, -.5, 0, -.12, .2, .12, .12, paint(0));
     for (const [y, n] of [[.12, 1], [0, -1]]) tri(m, [.2, y, -.38], [.2, y, .38], [.8, y, 0], [0, n, 0], paint(0, n > 0 ? 1 : .7));
     quad(m, [.2, 0, -.38], [.2, .12, -.38], [.8, .12, 0], [.8, 0, 0], paint(0, .8), [.53, 0, -.85]);
     quad(m, [.2, 0, .38], [.8, 0, 0], [.8, .12, 0], [.2, .12, .38], paint(0, .8), [.53, 0, .85]);
     meshes.guide = upload(m);
-    m = []; flat(m, -1, -.55, 1, .55, 0, [0, 0, 0]); meshes.shadowCar = upload(m);
+    m = []; for (let i = 0; i < 20; i++) { const a0 = i / 20 * TAU, a1 = (i + 1) / 20 * TAU; tri(m, [0, 0, 0], [Math.cos(a0) * 1.05, 0, Math.sin(a0) * .6], [Math.cos(a1) * 1.05, 0, Math.sin(a1) * .6], [0, 1, 0], [0, 0, 0]); } meshes.shadowCar = upload(m);
     m = []; ring(m, 0, 0, 0, 0, .3, [0, 0, 0], 10); meshes.shadowPed = upload(m);
   }
   function initGL() {
