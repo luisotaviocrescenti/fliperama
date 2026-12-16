@@ -5486,9 +5486,17 @@ function mountBairroTurbo(data) {
     if (steerMode === 'classica') { thr = -iy; steer = ix; }
     else if (ix || iy) {
       // fácil: aperte para onde quer ir e o carro vira para lá
-      const da = angDiff(Math.atan2(iy, ix), c.a);
-      if (Math.abs(da) > 2.5 && c.v < 1.5) { thr = -1; steer = da > 0 ? -1 : 1; }
-      else { steer = clamp(da * 2.4, -1, 1); thr = Math.abs(da) > 1.6 ? .35 : 1; }
+      // seta para o lado de trás do carro: freia e dá ré em linha reta, sem virar sozinho.
+      // Depois de engatar a ré, continua de ré enquanto a seta apontar mais para trás do que para a frente.
+      const want = Math.atan2(iy, ix), da = angDiff(want, c.a);
+      const backing = c.v < -.3 ? Math.abs(da) > 1.4 : Math.abs(da) > 2.3;
+      if (backing) {
+        thr = -1;
+        // de ré, vira a traseira para onde a seta aponta (com a seta bem para trás, fica reto)
+        const db = angDiff(want, c.a + Math.PI);
+        steer = c.v > .5 ? 0 : clamp(-db * 2.4, -1, 1);
+        if (Math.abs(db) < .25) steer = 0;
+      } else { steer = clamp(da * 2.4, -1, 1); thr = Math.abs(da) > 1.6 ? .35 : 1; }
     }
     const hit = drive(c, thr, steer, dt, CAR_MAX);
     if (hit) {
