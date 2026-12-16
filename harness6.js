@@ -218,5 +218,19 @@ for (let i = 0; i < 80; i++) { s.st.catchT = 0; K.run(500); s.st.heat = 5.5; if 
 ok(K.els.heat.textContent === '★★★★★', 'procurado mostra 5 estrelas (' + K.els.heat.textContent + ')');
 ok(s.st.cars.filter(c => c.drv === 'police' && !c.leave).length === 5, '5 estrelas, 5 viaturas (' + s.st.cars.filter(c => c.drv === 'police' && !c.leave).length + ', fase ' + K.snap().phase + ')');
 
+// 9) batida na parede amassa a frente do carro; a Pintura conserta
+{
+  const Q = makeEnv(31);
+  Q.click({ act: 'play' });
+  let q = Q.snap();
+  const qc = q.st.cars.find(c => c.drv === 'ai');
+  q.st.pl.car = qc; qc.drv = 'player'; qc.path = [];
+  Object.assign(qc, { x: 19, y: 24.5, a: Math.PI / 2, v: 7, dmg: [0, 0, 0, 0] }); q.st.cars = [qc]; q.st.peds.length = 0; q.st.gang.length = 0;
+  Q.key('ArrowUp'); Q.run(2500); Q.key('ArrowUp', true);
+  ok(qc.dmg[0] > .1 && qc.dmg[1] === 0, 'bater de frente amassa a frente (' + qc.dmg.map(v => v.toFixed(2)).join(' ') + ', y ' + qc.y.toFixed(1) + ')');
+  const before = qc.dmg[0];
+  Q.key('ArrowDown'); Q.run(600); Q.key('ArrowDown', true); Q.run(400);
+  ok(qc.dmg[0] === before, 'dar ré solto não piora a frente');
+}
 console.log(fails ? fails + ' falha(s)' : 'tudo certo');
 process.exitCode = fails ? 1 : 0;
