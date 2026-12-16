@@ -152,7 +152,7 @@ canvas { display: block; }
 
   <div class="controls">
     <p class="hint">
-      <span class="mouse-only"><kbd>▲</kbd> anda e acelera · <kbd>▼</kbd> volta e dá ré · <kbd>◀</kbd> <kbd>▶</kbd> viram · <kbd>Espaço</kbd> entra e sai do carro · <kbd>F</kbd> atira · <kbd>H</kbd> buzina · <kbd>Esc</kbd> pausa</span>
+      <span class="mouse-only"><kbd>▲</kbd> anda e acelera · <kbd>▼</kbd> volta e dá ré · <kbd>◀</kbd> <kbd>▶</kbd> viram · <kbd>Espaço</kbd> entra e sai do carro · <kbd>F</kbd> atira · <kbd>Mouse</kbd> mira e clique atira (clique no jogo) · <kbd>H</kbd> buzina · <kbd>Esc</kbd> pausa</span>
       <span class="touch-only">▲ anda e acelera, ▼ volta e dá ré, ◀ ▶ viram. Entrar pega o carro mais perto, Atirar usa a arma que você pegou no chão. Os círculos coloridos são missões.</span>
     </p>
     <div class="actions">
@@ -205,6 +205,7 @@ canvas { display: block; }
 
   const $ = id => document.getElementById(id);
   const cv = $('cv'), ctx = cv.getContext('2d'), fit = $('fit'), overlay = $('overlay');
+  const stage = $('stage');
   const pauseBtn = $('pauseBtn');
   const coarse = matchMedia('(pointer: coarse)');
 
@@ -381,6 +382,24 @@ canvas { display: block; }
     return null;
   }
   // física simples de carro: acelera, freia, dá ré, vira conforme a velocidade e bate nas coisas
+  // estrago: 0 frente, 1 trás, 2 esquerda, 3 direita (de 0 a 1)
+  const NO_DMG = [0, 0, 0, 0];
+  const needPaint = () => level() > 0 || !!(st.pl.car && st.pl.car.dmg && st.pl.car.dmg.some(v => v > .2));
+  function sideOf(c, x, y) {
+    const dx = x - c.x, dy = y - c.y, ca = Math.cos(c.a), sa = Math.sin(c.a), lx = dx * ca + dy * sa, lz = -dx * sa + dy * ca;
+    return Math.abs(lx) / (CAR_L / 2) > Math.abs(lz) / (CAR_W / 2) ? (lx > 0 ? 0 : 1) : (lz < 0 ? 2 : 3);
+  }
+  function scratch(c, side, amt) {
+    if (!c.dmg) c.dmg = [0, 0, 0, 0];
+    c.dmg[side] = Math.min(1, c.dmg[side] + amt);
+  }
+  function wallSide(c, x, y, a) {
+    // qual lado encostou na parede: conta os pontos de cada lado que estão dentro de algo sólido
+    const ca = Math.cos(a), sa = Math.sin(a), hl = CAR_L / 2 + .05, hw = CAR_W / 2 + .05;
+    let l = 0, r = 0;
+    for (const f of [-hl * .6, 0, hl * .6]) { if (solidAt(x + ca * f + sa * hw, y + sa * f - ca * hw)) l++; if (solidAt(x + ca * f - sa * hw, y + sa * f + ca * hw)) r++; }
+    return l > r ? 2 : r > l ? 3 : (c.v >= 0 ? 0 : 1);
+  }
   function drive(c, thr, steer, dt, maxV) {
     const grass = T(Math.floor(c.x), Math.floor(c.y)) === GRASS;
     if (thr > 0) c.v += (c.v < 0 ? 16 : 7.5) * thr * dt;
@@ -401,9 +420,15 @@ canvas { display: block; }
     if (!hit) { c.x = nx; c.y = ny; c.a = na; return null; }
     const sp = Math.abs(c.v);
     if (hit.wall) {
-      // raspa na parede: tenta seguir só num dos eixos
-      if (!tryAt(nx, c.y, na)) { c.x = nx; c.a = na; c.v *= .82; return sp > 5 ? { wall: true, sp, soft: true } : null; }
-      if (!tryAt(c.x, ny, na)) { c.y = ny; c.a = na; c.v *= .82; return sp > 5 ? { wall: true, sp, soft: true } : null; }
+      // raspa na parede: tenta seguir só num dos eixos, e a lataria vai arranhando
+      const scrape = () => { if (sp > 1.5) scratch(c, wallSide(c, nx, ny, na), sp / CAR_MAX * 1.1 * dt); };
+      if (Math.abs(nx - c.x) > .002 && !tryAt(nx, c.y, na)) { scrape(); c.x = nx; c.a = na; c.v *= .82; return sp > 5 ? { wall: true, sp, soft: true } : null; }
+      if (Math.abs(ny - c.y) > .002 && !tryAt(c.x, ny, na)) { scrape(); c.y = ny; c.a = na; c.v *= .82; return sp > 5 ? { wall: true, sp, soft: true } : null; }
+      // batida de frente (ou de ré) na parede: amassa
+      if (sp > 1.5) scratch(c, c.v >= 0 ? 0 : 1, sp / CAR_MAX * .45);
+    } else if (hit.car && sp > 1.5) {
+      scratch(c, sideOf(c, hit.car.x, hit.car.y), sp / CAR_MAX * .35);
+      scratch(hit.car, sideOf(hit.car, c.x, c.y), sp / CAR_MAX * .35);
     }
     if (!tryAt(c.x, c.y, na)) c.a = na;
     c.v = hit.ped ? 0 : -c.v * .3;
@@ -696,6 +721,17 @@ canvas { display: block; }
     let turn = 0, go = 0;
     if (keys.has('left')) turn--; if (keys.has('right')) turn++;
     if (keys.has('up')) go++; if (keys.has('down')) go--;
+    if (aimMouse) {
+      // com o mouse mirando, quem vira a Lia é o mouse: ◀ ▶ andam de lado
+      pl.moving = !!(go || turn);
+      if (!go && !turn) return;
+      const l = Math.hypot(go, turn), sp = WALK_SPEED * (go < 0 ? .7 : .85) * dt / l;
+      const mx = (Math.cos(pl.fa) * go - Math.sin(pl.fa) * turn) * sp, my = (Math.sin(pl.fa) * go + Math.cos(pl.fa) * turn) * sp;
+      if (mx && footFree(pl.x + mx, pl.y, pl.x, pl.y)) pl.x += mx;
+      if (my && footFree(pl.x, pl.y + my, pl.x, pl.y)) pl.y += my;
+      pl.walk += WALK_SPEED * dt * 9;
+      return;
+    }
     pl.fa += turn * 3.2 * dt;
     pl.moving = !!(go || turn);
     if (!go) { if (turn) pl.walk += dt * 6; return; }
@@ -879,10 +915,14 @@ canvas { display: block; }
       st.lock = id;
       if (id === 'paint') {
         if (!st.pl.car) { toast('A Pintura é para carros.'); continue; }
-        if (!level()) { toast('Pintura nova não precisa: ninguém está atrás de você.'); continue; }
-        st.heat = 0; st.pl.car.col = pick(Math.random, CAR_COLS.filter(c => c !== st.pl.car.col));
-        for (const c of st.cars) if (c.drv === 'police') { c.leave = true; c.leaveT = 6; }
-        toast('Pintura nova! A guarda não reconhece mais o carro.'); beep('coin');
+        if (!needPaint()) { toast('Pintura nova não precisa: o carro está inteiro e ninguém está atrás de você.'); continue; }
+        const wanted = level() > 0;
+        st.pl.car.dmg = [0, 0, 0, 0];
+        if (wanted) {
+          st.heat = 0; st.pl.car.col = pick(Math.random, CAR_COLS.filter(c => c !== st.pl.car.col));
+          for (const c of st.cars) if (c.drv === 'police') { c.leave = true; c.leaveT = 6; }
+        }
+        toast(wanted ? 'Pintura nova! A guarda não reconhece mais o carro.' : 'Lataria consertada! O carro está novo de novo.'); beep('coin');
         continue;
       }
       if (st.mission) continue;
@@ -1203,10 +1243,17 @@ canvas { display: block; }
     gangUpdate(dt);
   }
 
-  function startGame() { newWorld(); phase = 'play'; toast('Ande até um carro e aperte ' + (coarse.matches ? 'Entrar' : 'Espaço') + '.'); beep('start'); sync(); }
-  function pause() { if (phase === 'play') { pausedFrom = phase; phase = 'paused'; keys.clear(); sync(); } }
+  function startGame() {
+    newWorld(); phase = 'play'; toast('Ande até um carro e aperte ' + (coarse.matches ? 'Entrar' : 'Espaço') + '.');
+    if (!coarse.matches) toast('Clique no jogo para mirar com o mouse.');
+    beep('start'); sync();
+  }
+  function pause() { if (phase === 'play') { pausedFrom = phase; phase = 'paused'; keys.clear(); sync(); } freeMouse(); }
+  // mira com o mouse (só no computador): clicar no jogo prende o mouse, mexer vira a Lia, clique atira
+  let aimMouse = false;
+  const freeMouse = () => { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); };
   function resume() { if (phase === 'paused') { phase = pausedFrom || 'play'; sync(); } }
-  function toMenu() { phase = 'menu'; newWorld(); sync(); }
+  function toMenu() { phase = 'menu'; freeMouse(); newWorld(); sync(); }
 
   function frame(now) {
     const dtm = Math.min(now - last, 50), dt = dtm / 1000;
@@ -1243,14 +1290,22 @@ canvas { display: block; }
   const heightAt = (x, y) => { const i = Math.floor(x), j = Math.floor(y); return (i < 0 || j < 0 || i >= MW || j >= MW) ? 1.2 : TH[j * MW + i]; };
 
   const VS = 'attribute vec3 aP; attribute vec3 aN; attribute vec3 aC;' +
-    'uniform mat4 uVP; uniform mat4 uM; uniform vec3 uP0; uniform vec3 uP1; uniform vec3 uP2;' +
-    'varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vK; varying vec3 vS;' +
+    'uniform mat4 uVP; uniform mat4 uM; uniform vec3 uP0; uniform vec3 uP1; uniform vec3 uP2; uniform vec4 uDv;' +
+    'varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vK; varying vec3 vS; varying vec4 vL;' +
     'void main() {' +
-    '  vec4 w = uM * vec4(aP, 1.0); gl_Position = uVP * w;' +
-    '  vec3 n = normalize((uM * vec4(aN, 0.0)).xyz);' +
     '  vec3 c = aC; float mt = 0.0;' +
     '  if (aC.r < -0.5) { mt = aC.b; if (aC.r < -2.5) c = uP2 * aC.g; else if (aC.r < -1.5) c = uP1 * aC.g; else c = uP0 * aC.g; }' +
     '  else if (aC.r > 9.5) { mt = floor(aC.r / 10.0); c.r = aC.r - mt * 10.0; }' +
+    // lataria amassada: cada lado do carro (frente, trás, esquerda, direita) tem o seu estrago
+    '  vec3 p = aP; float dm = 0.0;' +
+    '  if (mt > 8.5 && mt < 10.5) {' +
+    '    dm = min(1.0, uDv.x * smoothstep(0.45, 0.85, aP.x) + uDv.y * smoothstep(0.45, 0.85, -aP.x) + uDv.z * smoothstep(0.12, 0.42, -aP.z) + uDv.w * smoothstep(0.12, 0.42, aP.z));' +
+    '    float nz = 0.5 + 0.5 * sin(aP.x * 19.0 + aP.y * 7.0) * sin(aP.z * 23.0 + aP.y * 11.0);' +
+    '    p -= aN * dm * nz * 0.08;' +
+    '  }' +
+    '  vL = vec4(aP, dm);' +
+    '  vec4 w = uM * vec4(p, 1.0); gl_Position = uVP * w;' +
+    '  vec3 n = normalize((uM * vec4(aN, 0.0)).xyz);' +
     // material: canal da textura (vK), escala, força e vidro (vS)
     '  vK = vec4(0.0); vS = vec3(0.0);' +
     '  if (mt > 0.5) {' +
@@ -1261,7 +1316,9 @@ canvas { display: block; }
     '    else if (mt < 5.5) { vK = vec4(1,0,0,0); vS = vec3(0.12, 0.4, 0); }' +
     '    else if (mt < 6.5) { vK = vec4(0,1,0,0); vS = vec3(0.8, 0.8, 0); }' +
     '    else if (mt < 7.5) { vK = vec4(1,0,0,0); vS = vec3(0.18, 0.35, 0); }' +
-    '    else { vS = vec3(0.0, 0.0, 1.0); }' +
+    '    else if (mt < 8.5) { vS = vec3(0.0, 0.0, 1.0); }' +
+    '    else if (mt < 9.5) { vS = vec3(0.0, 0.0, 2.0); }' +
+    '    else { vS = vec3(0.0, 0.0, 3.0); }' +
     '  }' +
     '  vN = n;' +
     '  float l = 0.6 + 0.4 * max(dot(n, vec3(0.42, 0.82, 0.39)), 0.0) - 0.08 * max(dot(n, vec3(-0.5, 0.0, -0.6)), 0.0);' +
@@ -1269,8 +1326,8 @@ canvas { display: block; }
     '}';
   // a distância da neblina é medida em cada ponto da tela, para o chão grande não ficar todo enevoado
   const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n' +
-    'uniform vec3 uFog; uniform vec2 uFogR; uniform float uA; uniform vec3 uCam; uniform sampler2D uT;' +
-    'varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vK; varying vec3 vS;' +
+    'uniform vec3 uFog; uniform vec2 uFogR; uniform float uA; uniform vec3 uCam; uniform sampler2D uT; uniform sampler2D uT2;' +
+    'varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vK; varying vec3 vS; varying vec4 vL;' +
     'void main() {' +
     '  float d = distance(vW, uCam); vec3 c = vC;' +
     '  if (vS.y > 0.0) {' +
@@ -1278,7 +1335,18 @@ canvas { display: block; }
     '    float t = dot(texture2D(uT, uv * vS.x), vK);' +
     '    c *= 1.0 + vS.y * (t - 0.5) * 1.6;' +
     '  }' +
-    '  if (vS.z > 0.5) {' +
+    '  if (vS.z > 1.5) {' +
+    // pintura de carro com verniz (ou metal cromado): reflexo do céu, brilho do sol, arranhões e amassados
+    '    float dm = vL.w; vec4 sc = texture2D(uT2, vec2(vL.x + vL.z * 0.7, vL.y) * 1.6);' +
+    '    vec3 v = normalize(vW - uCam), n = normalize(vN + (sc.g - 0.5) * dm * 1.4 * vec3(1.0, 0.5, 1.0));' +
+    '    vec3 r = reflect(v, n), sky = mix(vec3(0.33, 0.35, 0.38), vec3(0.8, 0.9, 0.98), smoothstep(-0.1, 0.3, r.y));' +
+    '    float fr = vS.z > 2.5 ? 0.55 : 0.06 + 0.5 * pow(1.0 - abs(dot(v, n)), 4.0), clean = 1.0 - dm * 0.75;' +
+    '    float sp = pow(max(dot(r, vec3(0.42, 0.82, 0.39)), 0.0), 48.0);' +
+    '    c = mix(c, sky, fr * clean) + vec3(sp * 0.9 * clean);' +
+    '    float scr = step(1.0 - dm * 0.9, sc.r) * step(0.02, dm);' +
+    '    c = mix(c, vec3(0.74, 0.74, 0.72) * (0.75 + 0.25 * sc.g), scr * 0.85);' +
+    '    c *= 1.0 - dm * 0.3 * sc.g;' +
+    '  } else if (vS.z > 0.5) {' +
     // vidro: reflete o céu e o chão, e brilha mais olhando de lado
     '    vec3 v = normalize(vW - uCam), r = reflect(v, normalize(vN));' +
     '    vec3 sky = mix(vec3(0.42, 0.45, 0.47), vec3(0.78, 0.9, 0.98), smoothstep(-0.15, 0.25, r.y));' +
@@ -1288,7 +1356,7 @@ canvas { display: block; }
     '  gl_FragColor = vec4(mix(c, uFog, clamp((d - uFogR.x) / (uFogR.y - uFogR.x), 0.0, 1.0)), uA);' +
     '}';
   // materiais com textura (o número vai junto da cor do ponto)
-  const M_ASF = 1, M_TIJ = 2, M_GRAMA = 3, M_PISO = 4, M_REB = 5, M_TELHA = 6, M_AGUA = 7, M_VIDRO = 8;
+  const M_ASF = 1, M_TIJ = 2, M_GRAMA = 3, M_PISO = 4, M_REB = 5, M_TELHA = 6, M_AGUA = 7, M_VIDRO = 8, M_LATA = 9, M_METAL = 10;
   const mat = (c, k) => c[0] < -.5 ? [c[0], c[1], k] : [c[0] + 10 * k, c[1], c[2]];
 
   // texturas da vida real feitas por código: asfalto (R), tijolo (G), grama (B) e piso de calçada (A)
@@ -1336,6 +1404,25 @@ canvas { display: block; }
     const ext = gl.getExtension('EXT_texture_filter_anisotropic');
     if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     gl.uniform1i(U.uT, 0);
+    // arranhões (R: riscos que aparecem conforme o estrago cresce) e amassados (G)
+    const sc = new Uint8Array(N * N * 4), r2 = mulberry(31), dn = noise(8, 12), dn2 = noise(32, 13);
+    for (let i = 0; i < N * N; i++) { sc[i * 4 + 1] = Math.min(1, Math.max(0, .5 + (dn[i] - .5) * 1.2 + (dn2[i] - .5) * .5)) * 255; sc[i * 4 + 3] = 255; }
+    for (let k = 0; k < 420; k++) {
+      const v = 30 + r2() * 225, a = (r2() - .5) * .9, len = 8 + r2() * 50;
+      let x = r2() * N, y = r2() * N;
+      for (let t = 0; t < len; t++) {
+        const xi = ((Math.round(x) % N) + N) % N, yi = ((Math.round(y) % N) + N) % N, j = (yi * N + xi) * 4;
+        sc[j] = Math.max(sc[j], v); x += Math.cos(a); y += Math.sin(a) + (r2() - .5) * .3;
+      }
+    }
+    const t2 = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t2);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, sc);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.uniform1i(U.uT2, 1);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   /* peças para montar os modelos */
@@ -1606,13 +1693,14 @@ canvas { display: block; }
     for (let cj = 0; cj * P < MW; cj++) for (let ci = 0; ci * P < MW; ci++) buildChunk(ci, cj);
     // carro arredondado, com a frente para +X
     let m = [];
-    rbox(m, -.88, .2, -.46, .88, .62, .46, paint(0), .17, 10, 6);
-    rbox(m, -.55, .5, -.4, .32, 1.0, .4, paint(0, .94), .16, 10, 6);
-    rbox(m, -.5, .66, -.415, .27, .92, .415, DARK, .1, 8, 4);
-    rbox(m, .2, .64, -.36, .345, .93, .36, DARK, .08, 8, 4);
-    rbox(m, -.575, .66, -.36, -.45, .92, .36, DARK, .08, 8, 4);
+    rbox(m, -.88, .2, -.46, .88, .62, .46, mat(paint(0), M_LATA), .17, 12, 8);
+    rbox(m, -.55, .5, -.4, .32, 1.0, .4, mat(paint(0, .94), M_LATA), .16, 12, 8);
+    const glass = mat(rgb('#25313d'), M_VIDRO);
+    rbox(m, -.5, .66, -.415, .27, .92, .415, glass, .1, 8, 4);
+    rbox(m, .2, .64, -.36, .345, .93, .36, glass, .08, 8, 4);
+    rbox(m, -.575, .66, -.36, -.45, .92, .36, glass, .08, 8, 4);
     for (const sx of [-.52, .52]) for (const sz of [-.4, .4]) wheel(m, sx, .2, sz, .2, .16, BLACK, GRAY);
-    rbox(m, .8, .22, -.44, .93, .38, .44, GRAY, .07, 8, 4); rbox(m, -.93, .22, -.44, -.8, .38, .44, GRAY, .07, 8, 4);
+    rbox(m, .8, .22, -.44, .93, .38, .44, mat(rgb('#b9bec4'), M_METAL), .07, 8, 4); rbox(m, -.93, .22, -.44, -.8, .38, .44, mat(rgb('#b9bec4'), M_METAL), .07, 8, 4);
     sball(m, .86, .48, -.3, .04, .065, .085, paint(1), 6, 4); sball(m, .86, .48, .3, .04, .065, .085, paint(1), 6, 4);
     sball(m, -.86, .48, -.3, .04, .055, .08, paint(2), 6, 4); sball(m, -.86, .48, .3, .04, .055, .08, paint(2), 6, 4);
     meshes.car = upload(m);
@@ -1686,7 +1774,7 @@ canvas { display: block; }
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl = null; return; }
     gl.useProgram(prog);
     for (const k of ['aP', 'aN', 'aC']) A[k] = gl.getAttribLocation(prog, k);
-    for (const k of ['uVP', 'uM', 'uP0', 'uP1', 'uP2', 'uCam', 'uFog', 'uFogR', 'uA', 'uT']) U[k] = gl.getUniformLocation(prog, k);
+    for (const k of ['uVP', 'uM', 'uP0', 'uP1', 'uP2', 'uCam', 'uFog', 'uFogR', 'uA', 'uT', 'uT2', 'uDv']) U[k] = gl.getUniformLocation(prog, k);
     gl.enable(gl.DEPTH_TEST);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     makeTextures();
@@ -1743,7 +1831,7 @@ canvas { display: block; }
   // câmera atrás da Lia ou do carro, virando junto com eles
   function camUpdate(dt) {
     const c = st.pl.car, p = plPos(), cam = st.cam, head = c ? c.a : st.pl.fa;
-    cam.yaw += angDiff(head, cam.yaw) * Math.min(1, dt * (c ? 3 : 5));
+    cam.yaw += angDiff(head, cam.yaw) * Math.min(1, dt * (c ? 3 : aimMouse ? 16 : 5));
     cam.x = p.x; cam.y = p.y;
     cam.dist += ((c ? 6.6 + Math.abs(c.v) * .2 : 4.4) - cam.dist) * Math.min(1, dt * 3);
     cam.h += ((c ? 3.2 : 2.3) - cam.h) * Math.min(1, dt * 3);
@@ -1819,10 +1907,12 @@ canvas { display: block; }
     for (const c of st.cars) {
       if (!near(c.x, c.y, far)) continue;
       const M = model(c.x, groundAt(c.x, c.y), c.y, c.a), police = c.kind === 'police';
+      const d = c.dmg || NO_DMG; gl.uniform4f(U.uDv, d[0], d[1], d[2], d[3]);
       drawMesh(meshes.car, M, rgb(police ? '#f4f6fa' : c.col), LIGHT_F, LIGHT_B);
       if (police) { const on = c.drv === 'police' && !c.leave; drawMesh(meshes.police, M, on && blink ? RED : RED_D, on && !blink ? BLUE : BLUE_D); }
       if (c.taxi) drawMesh(meshes.taxi, M);
     }
+    gl.uniform4f(U.uDv, 0, 0, 0, 0);
     // gente
     for (const p of st.peds) if (near(p.x, p.y, 60)) personAt(p, t);
     const m = st.mission;
@@ -1886,7 +1976,7 @@ canvas { display: block; }
       const pulse = 1 + Math.sin(t * 3) * .06;
       for (const id in MARKERS) {
         const s = spots[id];
-        if (!s || !near(s.x, s.y, far) || (m && id !== 'paint') || (id === 'paint' && !level())) continue;
+        if (!s || !near(s.x, s.y, far) || (m && id !== 'paint') || (id === 'paint' && !needPaint())) continue;
         const col = rgb(MARKERS[id].col);
         gl.uniform1f(U.uA, .85); drawMesh(meshes.ring, model(s.x, 0, s.y, 0, pulse), col);
         gl.uniform1f(U.uA, .22); drawMesh(meshes.beam, model(s.x, .1, s.y, 0, 1), col);
@@ -1926,7 +2016,7 @@ canvas { display: block; }
     const m = st.mission;
     if (!m) for (const id in MARKERS) {
       const s = spots[id];
-      if (!s || (id === 'paint' && !level()) || !close(s.x, s.y, 45)) continue;
+      if (!s || (id === 'paint' && !needPaint()) || !close(s.x, s.y, 45)) continue;
       const q = proj(s.x, 3.9, s.y);
       if (q) pill(MARKERS[id].name, q[0], q[1], 'rgba(15,20,25,.82)', MARKERS[id].col, px);
     }
@@ -1979,7 +2069,7 @@ canvas { display: block; }
     const r = Math.max(2.5, size / 60);
     for (const g of GANGS) { ctx.fillStyle = g.col + '40'; ctx.fillRect(x0 + g.bx[0] * P * k, y0 + g.by[0] * P * k, (g.bx[1] - g.bx[0] + 1) * P * k + RD * k, (g.by[1] - g.by[0] + 1) * P * k + RD * k); }
     for (let i = 0; i < PICKS.length; i++) if (st.pickT[i] <= 0 && PICKS[i].kind !== 'lanche' && dist(PICKS[i], plPos()) < 30) dot(PICKS[i], WEAPONS[PICKS[i].kind].col, r * .7);
-    if (!st.mission) for (const id in MARKERS) if (spots[id] && (id !== 'paint' || level())) dot(spots[id], MARKERS[id].col, r);
+    if (!st.mission) for (const id in MARKERS) if (spots[id] && (id !== 'paint' || needPaint())) dot(spots[id], MARKERS[id].col, r);
     for (let i = 0; i < STARS.length; i++) if (!starsGot.includes(i) && dist(STARS[i], plPos()) < 25) dot(STARS[i], '#c06bff', r * .7);
     for (const c of st.cars) if (c.drv === 'police' && !c.leave) dot(c, Math.floor(t * 6) % 2 ? '#ff3b3b' : '#3b8bff', r);
     if (st.mission) {
@@ -1993,7 +2083,24 @@ canvas { display: block; }
     ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, -s * .65); ctx.lineTo(-s * .35, 0); ctx.lineTo(-s * .7, s * .65); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
+  function drawCrosshair() {
+    if (!aimMouse || phase !== 'play' || st.pl.car) return;
+    const pl = st.pl, a = aimFrom(pl.x, pl.y, pl.fa);
+    let d = 1;
+    for (; d < 14; d += .25) if (heightAt(pl.x + Math.cos(a) * d, pl.y + Math.sin(a) * d) > 1.2) break;
+    const q = proj(pl.x + Math.cos(a) * d, groundAt(pl.x, pl.y) + .85, pl.y + Math.sin(a) * d);
+    if (!q) return;
+    const k = Math.max(1, viewW / 900), r = 9 * k, lock = Math.abs(angDiff(a, pl.fa)) > .001;
+    ctx.save();
+    ctx.lineWidth = 2.2 * k; ctx.strokeStyle = 'rgba(0,0,0,.55)';
+    ctx.beginPath(); ctx.arc(q[0], q[1], r + 1, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 1.6 * k; ctx.strokeStyle = lock ? '#ff5a4a' : '#ffffff';
+    ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, TAU);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(q[0] + dx * r * .5, q[1] + dy * r * .5); ctx.lineTo(q[0] + dx * r * 1.6, q[1] + dy * r * 1.6); }
+    ctx.stroke(); ctx.restore();
+  }
   function drawHud() {
+    drawCrosshair();
     const W = viewW, H = viewH, px = Math.max(12, H * .03), x = Math.round(Math.max(10, W * .014)), y = x;
     // levou tiro: borda vermelha
     if (st.hurtT > 0) {
@@ -2166,6 +2273,23 @@ canvas { display: block; }
     if (b.dataset.a === 'fire') { const up = () => { keys.delete('fire'); b.classList.remove('down'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up); }
   });
 
+  stage.addEventListener('mousedown', e => {
+    if (phase !== 'play' || coarse.matches || e.button !== 0) return;
+    if (!aimMouse) { if (stage.requestPointerLock) stage.requestPointerLock(); return; }
+    e.preventDefault(); keys.add('fire');
+  });
+  document.addEventListener('mouseup', e => { if (e.button === 0) keys.delete('fire'); });
+  document.addEventListener('mousemove', e => {
+    if (!aimMouse || phase !== 'play' || st.pl.car) return;
+    st.pl.fa += (e.movementX || 0) * .0032;
+  });
+  document.addEventListener('pointerlockchange', () => {
+    const was = aimMouse;
+    aimMouse = document.pointerLockElement === stage;
+    if (!aimMouse) keys.delete('fire');
+    // o Esc solta o mouse: aí o jogo pausa, como sempre
+    if (was && !aimMouse && phase === 'play') pause();
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   addEventListener('blur', () => { keys.clear(); pause(); });
   addEventListener('resize', layout);
