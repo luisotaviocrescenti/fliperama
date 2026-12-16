@@ -77,8 +77,23 @@ B.run(3000);
 B.key('Space'); B.key('Space', true);
 ok(s.st.pl.car === null, 'Espaço sai do carro parado');
 
+// 3a) direção Normal (padrão): cima acelera reto para onde o carro aponta, mesmo virado para o lado
+const N = makeEnv(23);
+N.click({ act: 'play' });
+s = N.snap();
+const nc = s.st.cars.find(c => c.drv === 'ai');
+s.st.pl.car = nc; nc.drv = 'player'; nc.path = [];
+Object.assign(nc, { x: 15, y: 25, a: 0, v: 0 }); s.st.cars = [nc]; s.st.peds.length = 0;
+N.key('ArrowUp'); N.run(900); N.key('ArrowUp', true);
+ok(nc.x > 16.5 && Math.abs(nc.a) < .001 && Math.abs(nc.y - 25) < .01, 'Normal: cima anda reto para a frente (virou ' + nc.a.toFixed(4) + ')');
+N.run(2000);
+ok(Math.abs(nc.a) < .001, 'Normal: solto, o carro não vira sozinho');
+N.key('ArrowDown'); N.run(1500); N.key('ArrowDown', true);
+ok(Math.abs(nc.a) < .001, 'Normal: baixo freia e dá ré reto');
+
 // 3b) direção fácil: seta para trás dá ré reta, sem curva; andando para a frente, freia antes
 const R = makeEnv(19);
+R.click({ act: 'steer', val: 'facil' });
 R.click({ act: 'play' });
 s = R.snap();
 const rc = s.st.cars.find(c => c.drv === 'ai');
