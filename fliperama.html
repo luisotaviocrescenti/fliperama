@@ -6029,19 +6029,99 @@ function mountBairroTurbo(data) {
 
   const VS = 'attribute vec3 aP; attribute vec3 aN; attribute vec3 aC;' +
     'uniform mat4 uVP; uniform mat4 uM; uniform vec3 uP0; uniform vec3 uP1; uniform vec3 uP2;' +
-    'varying vec3 vC; varying vec3 vW;' +
+    'varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vK; varying vec3 vS;' +
     'void main() {' +
     '  vec4 w = uM * vec4(aP, 1.0); gl_Position = uVP * w;' +
     '  vec3 n = normalize((uM * vec4(aN, 0.0)).xyz);' +
-    '  vec3 c = aC;' +
-    '  if (aC.r < -2.5) c = uP2 * aC.g; else if (aC.r < -1.5) c = uP1 * aC.g; else if (aC.r < -0.5) c = uP0 * aC.g;' +
+    '  vec3 c = aC; float mt = 0.0;' +
+    '  if (aC.r < -0.5) { mt = aC.b; if (aC.r < -2.5) c = uP2 * aC.g; else if (aC.r < -1.5) c = uP1 * aC.g; else c = uP0 * aC.g; }' +
+    '  else if (aC.r > 9.5) { mt = floor(aC.r / 10.0); c.r = aC.r - mt * 10.0; }' +
+    // material: canal da textura (vK), escala, força e vidro (vS)
+    '  vK = vec4(0.0); vS = vec3(0.0);' +
+    '  if (mt > 0.5) {' +
+    '    if (mt < 1.5) { vK = vec4(1,0,0,0); vS = vec3(0.3, 0.6, 0); }' +
+    '    else if (mt < 2.5) { vK = vec4(0,1,0,0); vS = vec3(0.5, 0.9, 0); }' +
+    '    else if (mt < 3.5) { vK = vec4(0,0,1,0); vS = vec3(0.45, 0.8, 0); }' +
+    '    else if (mt < 4.5) { vK = vec4(0,0,0,1); vS = vec3(0.5, 0.6, 0); }' +
+    '    else if (mt < 5.5) { vK = vec4(1,0,0,0); vS = vec3(0.12, 0.4, 0); }' +
+    '    else if (mt < 6.5) { vK = vec4(0,1,0,0); vS = vec3(0.8, 0.8, 0); }' +
+    '    else if (mt < 7.5) { vK = vec4(1,0,0,0); vS = vec3(0.18, 0.35, 0); }' +
+    '    else { vS = vec3(0.0, 0.0, 1.0); }' +
+    '  }' +
+    '  vN = n;' +
     '  float l = 0.6 + 0.4 * max(dot(n, vec3(0.42, 0.82, 0.39)), 0.0) - 0.08 * max(dot(n, vec3(-0.5, 0.0, -0.6)), 0.0);' +
     '  vC = c * l; vW = w.xyz;' +
     '}';
   // a distância da neblina é medida em cada ponto da tela, para o chão grande não ficar todo enevoado
   const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n' +
-    'uniform vec3 uFog; uniform vec2 uFogR; uniform float uA; uniform vec3 uCam; varying vec3 vC; varying vec3 vW;' +
-    'void main() { float d = distance(vW, uCam); gl_FragColor = vec4(mix(vC, uFog, clamp((d - uFogR.x) / (uFogR.y - uFogR.x), 0.0, 1.0)), uA); }';
+    'uniform vec3 uFog; uniform vec2 uFogR; uniform float uA; uniform vec3 uCam; uniform sampler2D uT;' +
+    'varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vK; varying vec3 vS;' +
+    'void main() {' +
+    '  float d = distance(vW, uCam); vec3 c = vC;' +
+    '  if (vS.y > 0.0) {' +
+    '    vec3 a = abs(vN); vec2 uv = a.y > 0.6 ? vW.xz : (a.x > a.z ? vW.zy : vW.xy);' +
+    '    float t = dot(texture2D(uT, uv * vS.x), vK);' +
+    '    c *= 1.0 + vS.y * (t - 0.5) * 1.6;' +
+    '  }' +
+    '  if (vS.z > 0.5) {' +
+    // vidro: reflete o céu e o chão, e brilha mais olhando de lado
+    '    vec3 v = normalize(vW - uCam), r = reflect(v, normalize(vN));' +
+    '    vec3 sky = mix(vec3(0.42, 0.45, 0.47), vec3(0.78, 0.9, 0.98), smoothstep(-0.15, 0.25, r.y));' +
+    '    float f = 0.45 + 0.45 * pow(1.0 - abs(dot(v, normalize(vN))), 2.0);' +
+    '    c = mix(c, sky, f) + vec3(0.25) * smoothstep(0.92, 1.0, fract(dot(vW, vec3(0.31, 0.6, 0.27)) * 1.7));' +
+    '  }' +
+    '  gl_FragColor = vec4(mix(c, uFog, clamp((d - uFogR.x) / (uFogR.y - uFogR.x), 0.0, 1.0)), uA);' +
+    '}';
+  // materiais com textura (o número vai junto da cor do ponto)
+  const M_ASF = 1, M_TIJ = 2, M_GRAMA = 3, M_PISO = 4, M_REB = 5, M_TELHA = 6, M_AGUA = 7, M_VIDRO = 8;
+  const mat = (c, k) => c[0] < -.5 ? [c[0], c[1], k] : [c[0] + 10 * k, c[1], c[2]];
+
+  // texturas da vida real feitas por código: asfalto (R), tijolo (G), grama (B) e piso de calçada (A)
+  function makeTextures() {
+    const N = 256, px = new Uint8Array(N * N * 4), rnd = mulberry(77);
+    const lattice = (per, seed) => { const r = mulberry(seed), g = new Float32Array(per * per); for (let i = 0; i < g.length; i++) g[i] = r(); return g; };
+    const sm = t => t * t * (3 - 2 * t);
+    function noise(per, seed) {
+      const g = lattice(per, seed), out = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const fx = x / N * per, fy = y / N * per, ix = Math.floor(fx), iy = Math.floor(fy), tx = sm(fx - ix), ty = sm(fy - iy);
+        const a = g[iy % per * per + ix % per], b = g[iy % per * per + (ix + 1) % per], c = g[(iy + 1) % per * per + ix % per], d = g[(iy + 1) % per * per + (ix + 1) % per];
+        out[y * N + x] = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+      }
+      return out;
+    }
+    const n4 = noise(4, 1), n16 = noise(16, 2), n64 = noise(64, 3), n128 = noise(128, 4), n32 = noise(32, 5), n8 = noise(8, 6);
+    const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+    // cor de cada tijolo e de cada lajota
+    const brick = lattice(64, 9), slab = lattice(16, 10);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, j = i * 4, sp = rnd();
+      // asfalto: manchas grandes, grão fino e pedrinhas claras
+      let asf = .5 + (n4[i] - .5) * .25 + (n16[i] - .5) * .2 + (n128[i] - .5) * .35 + (sp > .985 ? .25 : sp < .02 ? -.15 : 0);
+      // tijolo: 16 fileiras, 4 tijolos por fileira, com argamassa clara
+      const row = y >> 4, off = row & 1 ? 32 : 0, bx = ((x + off) & 255) >> 6, ly = y & 15, lx = (x + off) & 63;
+      const mortar = ly < 2 || lx < 3;
+      let tij = mortar ? .9 + (n64[i] - .5) * .1 : .42 + (brick[row * 4 + bx] - .5) * .3 + (n64[i] - .5) * .18 + (n128[i] - .5) * .12;
+      // grama: fios finos, tufos e partes mais secas
+      const blade = Math.sin(x * .9 + n32[i] * 9) * Math.sin(y * 1.3 + n16[i] * 7);
+      let gra = .5 + (n8[i] - .5) * .35 + (n64[i] - .5) * .3 + blade * .12 + (sp > .97 ? .2 : 0);
+      // calçada: lajotas de 64 px com rejunte escuro
+      const sx = x >> 6, sy = y >> 6, gx = x & 63, gy = y & 63, gap = gx < 3 || gy < 3;
+      let pis = gap ? .18 : .52 + (slab[sy * 4 + sx] - .5) * .2 + (n128[i] - .5) * .2 + (n16[i] - .5) * .1 - (gx < 6 || gy < 6 ? .05 : 0);
+      px[j] = clamp01(asf) * 255; px[j + 1] = clamp01(tij) * 255; px[j + 2] = clamp01(gra) * 255; px[j + 3] = clamp01(pis) * 255;
+    }
+    const tx = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    const ext = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    gl.uniform1i(U.uT, 0);
+  }
 
   /* peças para montar os modelos */
   function tri(m, a, b, c, n, col) { for (const p of [a, b, c]) m.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2]); }
@@ -6154,16 +6234,17 @@ function mountBairroTurbo(data) {
   function treeAt(m, cx, cz, s, rnd, base) {
     s = s || 1;
     const g = (rnd ? rnd() : .5) * .1;
-    cyl(m, cx, cz, base === undefined ? .1 : base, 1.3 * s, .13 * s, .1 * s, rgb('#7a5534'), 8, false);
-    sball(m, cx, 2.05 * s, cz, .95 * s, .85 * s, .95 * s, [.19 + g, .48 + g, .21], 8, 5);
-    sball(m, cx - .25 * s, 2.55 * s, cz - .15 * s, .55 * s, .5 * s, .55 * s, [.3 + g, .6 + g, .28], 8, 5);
+    cyl(m, cx, cz, base === undefined ? .1 : base, 1.3 * s, .13 * s, .1 * s, mat(rgb('#7a5534'), M_REB), 8, false);
+    sball(m, cx, 2.05 * s, cz, .95 * s, .85 * s, .95 * s, mat([.19 + g, .48 + g, .21], M_GRAMA), 8, 5);
+    sball(m, cx - .25 * s, 2.55 * s, cz - .15 * s, .55 * s, .5 * s, .55 * s, mat([.3 + g, .6 + g, .28], M_GRAMA), 8, 5);
   }
   function buildingAt(m, b) {
     const rnd = mulberry(b.seed), x0 = b.x, z0 = b.y, x1 = b.x + b.w, z1 = b.y + b.h, H = b.h3;
-    const col = rgb(b.col), wall = mulC(col, .93), roof = mulC(col, .8);
-    const win = b.style === 'tower' ? rgb('#9fd0f0') : rgb('#fff0bf'), winD = rgb('#2c3a48');
+    const col = rgb(b.col), brick = b.style !== 'tower' && b.style !== 'stadium' && rnd() < .5;
+    const wall = mat(brick ? mulC([.72, .38, .3], .85 + rnd() * .25) : mulC(col, .93), brick ? M_TIJ : M_REB), roof = mat(mulC(col, .8), M_REB);
+    const win = mat(b.style === 'tower' ? rgb('#7fa8c4') : rgb('#e8dcb0'), M_VIDRO), winD = mat(rgb('#2c3a48'), M_VIDRO);
     if (b.style === 'house') {
-      const h = 2.1, red = rgb('#c4573f'), redD = rgb('#a8432f');
+      const h = 2.1, red = mat(rgb('#c4573f'), M_TELHA), redD = mat(rgb('#a8432f'), M_TELHA);
       rprism(m, x0 + .15, z0 + .15, x1 - .15, z1 - .15, .1, h, .25, wall, wall);
       // telhado de duas águas
       const ex = .1, ry = h + 1.3, zm = (z0 + z1) / 2, dz = zm - z0 + ex, l = Math.hypot(dz, 1.3);
@@ -6179,7 +6260,7 @@ function mountBairroTurbo(data) {
     const R = b.style === 'tower' ? .9 : .45;
     rprism(m, x0, z0, x1, z1, .1, H, R, wall, roof);
     // beiral arredondado no teto
-    rprism(m, x0 - .06, z0 - .06, x1 + .06, z1 + .06, H - .05, H + .18, R + .06, mulC(col, .72), mulC(col, .85));
+    rprism(m, x0 - .06, z0 - .06, x1 + .06, z1 + .06, H - .05, H + .18, R + .06, mat(mulC(col, .72), M_REB), mat(mulC(col, .85), M_REB));
     // janelas nas quatro paredes
     const special = b.label && b.style !== 'stadium';
     const rows = [];
@@ -6219,7 +6300,7 @@ function mountBairroTurbo(data) {
         const c = rgb(stripes[k % stripes.length]);
         quad(m, [x, 2.4, z1], [x + .5, 2.4, z1], [x + .5, 2, z1 + .7], [x, 2, z1 + .7], c, [0, .87, .5]);
       }
-      box(m, cx - .5, .1, z1, cx + .5, 1.8, z1 + .04, rgb('#3d5468'), 's');
+      box(m, cx - .5, .1, z1, cx + .5, 1.8, z1 + .04, mat(rgb('#3d5468'), M_VIDRO), 's');
       for (let x = x0 + .5; x < x1 - .4; x += 1.2) if (Math.abs(x - cx) > .9) box(m, x - .3, .8, z1, x + .3, 1.8, z1 + .04, win, 's');
     } else {
       box(m, cx - .35, .1, z1, cx + .35, 1.4, z1 + .04, rgb('#4a3a2c'), 's');
@@ -6234,10 +6315,11 @@ function mountBairroTurbo(data) {
     const water = [];
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       const k = tiles[y * MW + x], h = GH_OF[k], hs = .95 + hash(x, y) * .1;
-      const col = k === WATER ? paint(0) : mulC(rgb(GCOL[k]), k === ROAD || k === LOT ? 1 : hs);
-      flat(k === WATER ? water : m, x, y, x + 1, y + 1, h, col);
+      const GM = { [ROAD]: M_ASF, [LOT]: M_ASF, [WALK]: M_PISO, [FOUNT]: M_PISO, [GRASS]: M_GRAMA, [TREE]: M_GRAMA, [BLD]: M_PISO };
+      const col = k === WATER ? paint(0, 1) : mulC(rgb(GCOL[k]), k === ROAD || k === LOT ? 1 : hs);
+      flat(k === WATER ? water : m, x, y, x + 1, y + 1, h, mat(col, k === WATER ? M_AGUA : GM[k]));
       // degrau do meio-fio e margem da lagoa
-      const side = mulC(rgb(GCOL[k === WATER ? WALK : k]), .78);
+      const side = mat(mulC(rgb(GCOL[k === WATER ? WALK : k]), .78), k === GRASS || k === TREE ? M_GRAMA : M_REB);
       if (gh(x, y - 1) < h) quad(m, [x, gh(x, y - 1), y], [x, h, y], [x + 1, h, y], [x + 1, gh(x, y - 1), y], side, [0, 0, -1]);
       if (gh(x, y + 1) < h) quad(m, [x, gh(x, y + 1), y + 1], [x + 1, gh(x, y + 1), y + 1], [x + 1, h, y + 1], [x, h, y + 1], side, [0, 0, 1]);
       if (gh(x - 1, y) < h) quad(m, [x, gh(x - 1, y), y], [x, gh(x - 1, y), y + 1], [x, h, y + 1], [x, h, y], side, [-1, 0, 0]);
@@ -6260,7 +6342,7 @@ function mountBairroTurbo(data) {
     for (const d of decor) {
       if (d.x < x0 || d.x >= x1 || d.y < y0 || d.y >= y1) continue;
       if (d.k === 'fountain') {
-        cyl(m, d.x, d.y, .1, .55, 1.05, 1.05, rgb('#b5ad9d'), 12, false);
+        cyl(m, d.x, d.y, .1, .55, 1.05, 1.05, mat(rgb('#b5ad9d'), M_REB), 12, false);
         cyl(m, d.x, d.y, .1, .48, .9, .9, paint(0), 12, paint(0));
         cyl(m, d.x, d.y, .1, 1.3, .14, .14, rgb('#b5ad9d'), 8);
         cyl(m, d.x, d.y, 1.3, 1.45, .4, .4, rgb('#b5ad9d'), 10);
@@ -6286,9 +6368,9 @@ function mountBairroTurbo(data) {
   }
   function buildOutside() {
     const m = [], rnd = mulberry(5), g = rgb('#6aa548');
-    flat(m, -220, -220, MW + 220, MW + 220, -.22, g);
+    flat(m, -220, -220, MW + 220, MW + 220, -.22, mat(g, M_GRAMA));
     // cerca viva em volta da cidade e uma fileira de árvores
-    const hedge = rgb('#3f7f38');
+    const hedge = mat(rgb('#3f7f38'), M_GRAMA);
     box(m, -1, -.22, -1, MW + 1, 1, 0, hedge); box(m, -1, -.22, MW, MW + 1, 1, MW + 1, hedge);
     box(m, -1, -.22, 0, 0, 1, MW, hedge); box(m, MW, -.22, 0, MW + 1, 1, MW, hedge);
     for (let s = 0; s < MW + 4; s += 3.2) {
@@ -6389,9 +6471,10 @@ function mountBairroTurbo(data) {
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl = null; return; }
     gl.useProgram(prog);
     for (const k of ['aP', 'aN', 'aC']) A[k] = gl.getAttribLocation(prog, k);
-    for (const k of ['uVP', 'uM', 'uP0', 'uP1', 'uP2', 'uCam', 'uFog', 'uFogR', 'uA']) U[k] = gl.getUniformLocation(prog, k);
+    for (const k of ['uVP', 'uM', 'uP0', 'uP1', 'uP2', 'uCam', 'uFog', 'uFogR', 'uA', 'uT']) U[k] = gl.getUniformLocation(prog, k);
     gl.enable(gl.DEPTH_TEST);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    makeTextures();
     buildMeshes();
   }
 
