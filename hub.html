@@ -93,7 +93,7 @@ body {
 .cab-hud { display: flex; justify-content: space-between; gap: 12px; font-size: clamp(10px, 1.6cqw, 14px); letter-spacing: .14em; color: var(--cab-dim); }
 .cab-hud b { font-weight: 700; color: var(--cab-phos); }
 .cab-hud-mid { color: var(--cab-cool); text-shadow: 0 0 8px rgba(69, 212, 255, .6); }
-.cab-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 3cqw, 30px); width: min(100%, 170cqh); align-self: center; }
+.cab-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 2.4cqw, 26px); width: min(100%, 220cqh); align-self: center; }
 .cab-tile {
   display: flex; flex-direction: column; align-items: stretch; gap: clamp(8px, 1.6cqh, 14px);
   background: none; border: 0; padding: 0; color: var(--cab-dim); cursor: pointer; text-align: center;
@@ -462,7 +462,10 @@ const GAME_LIST = [
     rec: () => ['Você × pegador', readNum('pegapega.w') + ' × ' + readNum('pegapega.l')] },
   { id: 'abismo', name: 'Abismo', mount: mountAbismo, thumb: thumbAbismo,
     desc: 'Tiro em primeira pessoa numa estação tomada por criaturas. Ache os cartões, abra as portas e chegue à saída.',
-    rec: () => { const b = readNum('abismo.best.normal'); return ['Melhor tempo no Normal', b ? Math.floor(b / 60) + ':' + String(b % 60).padStart(2, '0') : '--:--']; } }
+    rec: () => { const b = readNum('abismo.best.normal'); return ['Melhor tempo no Normal', b ? Math.floor(b / 60) + ':' + String(b % 60).padStart(2, '0') : '--:--']; } },
+  { id: 'bairro-turbo', name: 'Bairro Turbo', mount: mountBairroTurbo, thumb: thumbBairro,
+    desc: 'Uma cidade inteira para explorar a pé ou de carro: entregas, táxi, corrida, gatinhos fujões e a guarda de olho.',
+    rec: () => ['Moedas guardadas', String(readNum('bairro.moedas'))] }
 ];
 const GAME_BY_ID = {};
 GAME_LIST.forEach(g => { GAME_BY_ID[g.id] = g; });
@@ -608,6 +611,52 @@ function openGame(id, data) {
   cab.classList.add('is-playing');
   startBtn.disabled = true; exitBtn.disabled = false;
   const stage = view.querySelector('.stage'); if (stage) stage.focus({ preventScroll: true });
+}
+
+function thumbBairro(c) {
+  const g = c.getContext('2d'), s = c.width / 16, W = c.width, H = c.height;
+  g.fillStyle = '#c9c3b6'; g.fillRect(0, 0, W, H);
+  // ruas em cruz, com faixa e faixa de pedestre
+  g.fillStyle = '#41454d'; g.fillRect(0, 3 * s, W, 3 * s); g.fillRect(9 * s, 0, 3 * s, H);
+  g.fillStyle = 'rgba(245,245,240,.85)';
+  for (let x = 0; x < 16; x++) if (x < 8 || x > 12) g.fillRect(x * s + 6, 4.45 * s, s * .5, 4);
+  for (let k = 0; k < 3; k++) g.fillRect(12.1 * s, 3.1 * s + k * s, s * .8, s * .35);
+  // prédios
+  const bld = (x, y, w, h, col, roof) => {
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect((x + w) * s, y * s + 8, 10, h * s);
+    g.fillStyle = roof; g.fillRect(x * s, (y + h) * s, w * s, s * .45);
+    g.fillStyle = col; g.fillRect(x * s, y * s, w * s, h * s);
+    g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 4; g.strokeRect(x * s + 4, y * s + 4, w * s - 8, h * s - 8);
+  };
+  bld(.5, -.5, 3, 2.6, '#c9a27a', '#8a6c50'); bld(4.3, -.5, 4, 2.6, '#b5c4cf', '#7b8892'); bld(12.6, -.5, 3, 2.6, '#d9c38f', '#9a8a60');
+  bld(.5, 6.6, 4, 2.6, '#d6a6a0', '#9a706c'); bld(12.6, 6.6, 3, 2.6, '#9fb0c8', '#6f7d90');
+  // gramado com árvore
+  g.fillStyle = '#74b14e'; g.fillRect(5 * s, 6.5 * s, 3.6 * s, 3 * s);
+  g.fillStyle = '#2f7a35'; g.beginPath(); g.arc(6.6 * s, 7.8 * s, .8 * s, 0, 7); g.fill();
+  g.fillStyle = '#58ad52'; g.beginPath(); g.arc(6.3 * s, 7.5 * s, .35 * s, 0, 7); g.fill();
+  // círculo de missão
+  g.fillStyle = 'rgba(255,138,31,.35)'; g.strokeStyle = '#ff8a1f'; g.lineWidth = 5;
+  g.beginPath(); g.arc(3 * s, 2.55 * s, .9 * s, 0, 7); g.fill(); g.stroke();
+  const car = (x, y, a, col, police) => {
+    g.save(); g.translate(x * s, y * s); g.rotate(a);
+    const L = 1.7 * s, Wd = .9 * s;
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(-L / 2 + 5, -Wd / 2 + 6, L, Wd);
+    g.fillStyle = col; g.fillRect(-L / 2, -Wd / 2, L, Wd);
+    if (police) { g.fillStyle = '#2f5fb0'; g.fillRect(-.35 * s, -Wd / 2, .7 * s, Wd); g.fillStyle = '#ff3b3b'; g.fillRect(-.22 * s, -.34 * s, .16 * s, .3 * s); g.fillStyle = '#3b8bff'; g.fillRect(-.22 * s, .04 * s, .16 * s, .3 * s); }
+    g.fillStyle = '#26313d'; g.fillRect(.12 * s, -Wd / 2 + 6, .34 * s, Wd - 12);
+    g.fillStyle = '#fff3b0'; g.fillRect(L / 2 - 6, -Wd / 2 + 6, 5, 10); g.fillRect(L / 2 - 6, Wd / 2 - 16, 5, 10);
+    g.restore();
+  };
+  car(6.5, 5.3, 0, '#ff8a1f');
+  car(2.4, 5.3, 0, '#f4f6fa', true);
+  g.fillStyle = 'rgba(255,60,60,.2)'; g.beginPath(); g.arc(2.3 * s, 5.3 * s, 1.5 * s, 0, 7); g.fill();
+  car(10.2, 1.4, Math.PI / 2, '#2f7fd6');
+  // pessoa na calçada e uma estrela
+  g.fillStyle = '#e25d4f'; g.beginPath(); g.ellipse(14 * s, 2.6 * s, .16 * s, .28 * s, 0, 0, 7); g.fill();
+  g.fillStyle = '#e0ac7e'; g.beginPath(); g.arc(14 * s, 2.6 * s, .15 * s, 0, 7); g.fill();
+  g.fillStyle = '#ffd23c'; g.beginPath();
+  for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = (k % 2 ? .2 : .45) * s; g.lineTo(14.3 * s + Math.cos(a) * r, 8 * s + Math.sin(a) * r); }
+  g.fill();
 }
 
 function play() { if (!current) { blip([523, 659, 784, 1047]); crt(() => openGame(GAME_LIST[sel].id)); } }
