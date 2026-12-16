@@ -464,7 +464,7 @@ const GAME_LIST = [
     desc: 'Tiro em primeira pessoa numa estação tomada por criaturas. Ache os cartões, abra as portas e chegue à saída.',
     rec: () => { const b = readNum('abismo.best.normal'); return ['Melhor tempo no Normal', b ? Math.floor(b / 60) + ':' + String(b % 60).padStart(2, '0') : '--:--']; } },
   { id: 'bairro-turbo', name: 'Bairro Turbo', mount: mountBairroTurbo, thumb: thumbBairro,
-    desc: 'Uma cidade grande em 3D para explorar a pé ou de carro, com a câmera atrás de você: entregas, táxi, corrida, gatinhos fujões e a guarda de olho.',
+    desc: 'Uma cidade grande em 3D para explorar a pé ou de carro, com a câmera atrás de você: missões, armas no chão, gangues e procurado de até 5 estrelas.',
     rec: () => ['Moedas guardadas', String(readNum('bairro.moedas'))] }
 ];
 const GAME_BY_ID = {};

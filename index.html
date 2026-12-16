@@ -960,8 +960,8 @@ canvas { display: block; }
       <div class="stat"><span class="k">Moedas</span><span class="v" id="coins">0</span></div>
       <div class="stat"><span class="k">Missão</span><span class="v small" id="mission">Passear</span></div>
       <div class="stat"><span class="k">Tempo</span><span class="v" id="timer">--</span></div>
-      <div class="stat"><span class="k">Guarda</span><span class="v small" id="heat">Tranquila</span></div>
-      <div class="stat"><span class="k">Estrelas</span><span class="v" id="stars">0/10</span></div>
+      <div class="stat"><span class="k">Procurado</span><span class="v small" id="heat">☆☆☆☆☆</span></div>
+      <div class="stat"><span class="k">Joias</span><span class="v" id="stars">0/15</span></div>
     </div>
   </header>
 
@@ -975,8 +975,8 @@ canvas { display: block; }
 
   <div class="controls">
     <p class="hint">
-      <span class="mouse-only"><kbd>▲</kbd> anda e acelera · <kbd>▼</kbd> volta e dá ré · <kbd>◀</kbd> <kbd>▶</kbd> viram · <kbd>Espaço</kbd> entra e sai do carro · <kbd>H</kbd> buzina · <kbd>Esc</kbd> pausa</span>
-      <span class="touch-only">▲ anda e acelera, ▼ volta e dá ré, ◀ ▶ viram. Entrar pega o carro mais perto e Sair desce dele. Os círculos coloridos são missões.</span>
+      <span class="mouse-only"><kbd>▲</kbd> anda e acelera · <kbd>▼</kbd> volta e dá ré · <kbd>◀</kbd> <kbd>▶</kbd> viram · <kbd>Espaço</kbd> entra e sai do carro · <kbd>F</kbd> atira · <kbd>H</kbd> buzina · <kbd>Esc</kbd> pausa</span>
+      <span class="touch-only">▲ anda e acelera, ▼ volta e dá ré, ◀ ▶ viram. Entrar pega o carro mais perto, Atirar usa a arma que você pegou no chão. Os círculos coloridos são missões.</span>
     </p>
     <div class="actions">
       <button class="toggle" id="pauseBtn" type="button" hidden>Pausar</button>
@@ -990,6 +990,7 @@ canvas { display: block; }
       </div>
       <div class="acts">
         <button class="go" type="button" tabindex="-1" data-a="act" id="actBtn">Entrar</button>
+        <button type="button" tabindex="-1" data-a="fire">Atirar</button>
         <button type="button" tabindex="-1" data-a="horn">Buzina</button>
       </div>
     </div>
@@ -4964,7 +4965,7 @@ function mountBairroTurbo(data) {
   const ROAD = 0, WALK = 1, BLD = 2, GRASS = 3, WATER = 4, LOT = 5, TREE = 6, FOUNT = 7;
   const SOLID = [false, false, true, false, true, false, true, true];
   const CAR_L = 1.7, CAR_W = .9, WALK_SPEED = 4.3, CAR_MAX = 9.5, CAR_REV = 3.6, POLICE_MAX = 7.4;
-  const TRAFFIC_N = 30, PED_N = 55, STAR_N = 15, VERSION = 2;
+  const TRAFFIC_N = 30, PED_N = 55, STAR_N = 15, VERSION = 3;
   // C cidade · P praça · L lagoa · F campo de futebol · Z pizzaria · K pet shop · O pintura · T táxi · R corrida · G guarda
   const PLAN = ['CCPCCCFCCP', 'CZCLLCCCCC', 'PCKLLCPCCC', 'CCOCPCCLLC', 'CTCCCRCLLC', 'CCPCGCCCPC', 'CFCCCCPCCC', 'PCCCLLCCFC', 'CCPCLLCPCC', 'CCCCCCCCCP'];
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -5154,6 +5155,10 @@ function mountBairroTurbo(data) {
     const mine = carCircles(x, y, a);
     for (const p of st.peds) {
       if (p.jump > 0 || Math.abs(p.x - x) > 2 || Math.abs(p.y - y) > 2) continue;
+      for (const q of mine) if (Math.hypot(p.x - q[0], p.y - q[1]) < .72) return p;
+    }
+    for (const p of st.gang) {
+      if (Math.abs(p.x - x) > 2 || Math.abs(p.y - y) > 2) continue;
       for (const q of mine) if (Math.hypot(p.x - q[0], p.y - q[1]) < .72) return p;
     }
     if (!st.pl.car && phase === 'play') for (const q of mine) if (Math.hypot(st.pl.x - q[0], st.pl.y - q[1]) < .7) return st.pl;
@@ -5354,12 +5359,12 @@ function mountBairroTurbo(data) {
 
   /* ---------- guarda ---------- */
 
-  const level = () => Math.min(3, Math.floor(st.heat));
+  const level = () => Math.min(5, Math.floor(st.heat));
   function addHeat(v) {
     const before = level();
-    st.heat = Math.min(3.99, st.heat + v);
+    st.heat = Math.min(5.99, st.heat + v);
     st.lost = 0;
-    if (level() > before) { beep('whistle'); toast(level() === 1 ? 'A guarda apitou! Fuja ou passe na Pintura.' : 'Mais uma viatura da guarda!'); }
+    if (level() > before) { beep('whistle'); toast(level() === 1 ? 'Procurado: ★. A guarda apitou! Fuja ou passe na Pintura.' : 'Procurado: ' + '★'.repeat(level()) + '. Mais viaturas vindo!'); }
   }
   function policeTarget(c) {
     const p = plPos();
@@ -5412,7 +5417,7 @@ function mountBairroTurbo(data) {
     if (lv > 0 && st.lost > 6) st.heat -= dt / 4;
     else if (lv === 0) st.heat -= dt / 14;
     if (st.heat < 0) st.heat = 0;
-    if (level() < lv) toast(level() ? 'Uma viatura desistiu.' : 'A guarda perdeu você de vista.');
+    if (level() < lv) toast(level() ? 'Procurado: ' + '★'.repeat(level()) + '. Uma viatura desistiu.' : 'A guarda perdeu você de vista.');
     st.spawnT -= dt;
     if (chasers.length < level() && st.spawnT <= 0) { st.spawnT = 2.5; spawnPolice(); }
     if (chasers.length > level()) {
@@ -5439,6 +5444,7 @@ function mountBairroTurbo(data) {
     const fine = Math.min(coins, 5 + level() * 5);
     coins -= fine; store.set('bairro.moedas', coins);
     st.fine = fine; st.catchT = 0;
+    st.lostGun = !!st.weapon; st.weapon = null;
     if (st.mission) st.mission = null;
     keys.clear();
     phase = 'caught'; beep('caught'); sync();
@@ -5672,9 +5678,240 @@ function mountBairroTurbo(data) {
       if (starsGot.includes(i) || dist(STARS[i], p) > (st.pl.car ? 1.3 : .95)) continue;
       starsGot.push(i); store.set('bairro.estrelas3d', starsGot);
       beep('star');
-      reward(10, 'Estrela ' + starsGot.length + ' de ' + STARS.length + '!');
-      if (starsGot.length === STARS.length) reward(50, 'Todas as estrelas!');
+      reward(10, 'Joia ' + starsGot.length + ' de ' + STARS.length + '!');
+      if (starsGot.length === STARS.length) reward(50, 'Todas as joias!');
     }
+  }
+
+  /* ---------- armas e gangues (de bloquinhos: quem é atingido cai e some numa nuvem, sem sangue) ---------- */
+
+  const WEAPONS = {
+    pistola: { name: 'Pistola', cool: .32, ammo: 24, spread: .03, col: '#ffe066' },
+    rajada: { name: 'Rajada', cool: .1, ammo: 90, spread: .09, col: '#66e0ff' }
+  };
+  const GANGS = [
+    { id: 'raio', name: 'Gangue do Raio', col: '#f2c200', cap: '#1b1b1b', bx: [6, 9], by: [0, 3] },
+    { id: 'sombra', name: 'Gangue Sombra', col: '#7b4bd6', cap: '#2a1a40', bx: [0, 3], by: [6, 9] }
+  ];
+  const GANG_SAY = ['Sai do nosso bairro!', 'Pega ela!', 'Aqui é território nosso!', 'Lá vem encrenca!'];
+  const inZone = (g, x, y) => x >= g.bx[0] * P && x < (g.bx[1] + 1) * P + RD && y >= g.by[0] * P && y < (g.by[1] + 1) * P + RD;
+  // lugares fixos das armas, dos lanches e dos pontos de encontro das gangues (sempre os mesmos)
+  const { PICKS, HANGOUTS } = (() => {
+    const rnd = mulberry(404), picks = [], hang = [];
+    const walkAt = test => {
+      for (let k = 0; k < 4000; k++) {
+        const i = WALKS[Math.floor(rnd() * WALKS.length)], p = { x: i % MW + .5, y: Math.floor(i / MW) + .5 };
+        if (test(p)) return p;
+      }
+      return null;
+    };
+    const free = p => dist(p, START) > 6 && picks.every(o => dist(o, p) > 9) && Object.values(spots).every(s => dist(s, p) > 3);
+    for (let k = 0; k < 8; k++) { const p = walkAt(p => free(p) && !GANGS.some(g => inZone(g, p.x, p.y))); if (p) picks.push(Object.assign(p, { kind: 'pistola' })); }
+    for (const g of GANGS) for (let k = 0; k < 2; k++) { const p = walkAt(p => free(p) && inZone(g, p.x, p.y)); if (p) picks.push(Object.assign(p, { kind: 'rajada' })); }
+    for (let k = 0; k < 6; k++) { const p = walkAt(free); if (p) picks.push(Object.assign(p, { kind: 'lanche' })); }
+    // a primeira pistola fica pertinho do começo, para achar logo
+    const first = walkAt(p => dist(p, START) > 3 && dist(p, START) < 7 && Object.values(spots).every(s => dist(s, p) > 2.5));
+    if (first) picks.unshift(Object.assign(first, { kind: 'pistola' }));
+    for (const g of GANGS) for (let k = 0; k < 3; k++) {
+      const p = walkAt(p => inZone(g, p.x, p.y) && hang.every(o => dist(o, p) > 12) && dist(p, START) > 20);
+      if (p) hang.push(Object.assign(p, { gang: g.id }));
+    }
+    return { PICKS: picks, HANGOUTS: hang };
+  })();
+  const GANG_BY = {}; GANGS.forEach(g => { GANG_BY[g.id] = g; });
+
+  function spawnCrew(h, i) {
+    const g = GANG_BY[h.gang], rnd = Math.random;
+    for (let k = 0; k < 3; k++) {
+      const a = k / 3 * TAU + rnd(), x = h.x + Math.cos(a) * .9, y = h.y + Math.sin(a) * .9;
+      const [tx, ty] = nearestWalk(x, y);
+      st.gang.push({ id: nextId++, gang: g.id, crew: i, x: tx + .5, y: ty + .5, hx: tx + .5, hy: ty + .5, fa: rnd() * TAU, hp: 3, state: 'idle', cool: 1 + rnd(), walk: 0, moving: false, say: '', sayT: 0, flash: 0,
+        shirt: g.col, skin: pick(rnd, SKINS), hair: g.cap, jump: 0, wait: 0 });
+    }
+  }
+  function canSee(a, b) {
+    const d = dist(a, b), n = Math.ceil(d / .4);
+    for (let k = 1; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n; if (heightAt(x, y) > 1.2) return false; }
+    return true;
+  }
+  function fire(from, x, y, a, who, dmg) {
+    st.bolts.push({ x: x + Math.cos(a) * .4, y: y + Math.sin(a) * .4, vx: Math.cos(a) * 26, vy: Math.sin(a) * 26, life: .85, who, dmg });
+  }
+  function aimFrom(x, y, fa) {
+    // mira ajudada: se tem alguém da gangue mais ou menos na frente, o tiro vai nele
+    let best = null, bs = 1e9;
+    for (const m of st.gang) {
+      const d = Math.hypot(m.x - x, m.y - y);
+      if (d > 20) continue;
+      const da = Math.abs(angDiff(Math.atan2(m.y - y, m.x - x), fa));
+      if (da > .5) continue;
+      const sc = d + da * 20;
+      if (sc < bs) { bs = sc; best = m; }
+    }
+    return best ? Math.atan2(best.y - y, best.x - x) : fa;
+  }
+  function shoot() {
+    const w = st.weapon, pl = st.pl;
+    if (!w || st.pl.car || st.shotT > 0) return;
+    if (w.ammo <= 0) { if (!st.emptyTip) { st.emptyTip = true; toast('Acabou a munição. Ache outra arma no chão.'); } beep('no'); st.shotT = .4; return; }
+    const W = WEAPONS[w.kind], a = aimFrom(pl.x, pl.y, pl.fa) + (Math.random() - .5) * W.spread * 2;
+    pl.fa += angDiff(a, pl.fa) * .5;
+    fire('pl', pl.x, pl.y, a, 'pl', 1);
+    w.ammo--; st.shotT = W.cool; st.flash = .06;
+    beep(w.kind === 'rajada' ? 'shot2' : 'shot');
+    // barulho de tiro: a guarda fica de olho
+    st.noise = (st.noise || 0) + 1;
+    if (st.noise >= 6) { st.noise = 0; addHeat(.35); }
+  }
+  function puff(x, y, big) { st.puffs.push({ x, y, t: 0, big: !!big }); if (st.puffs.length > 30) st.puffs.shift(); }
+  function knockOut(m) {
+    st.gang.splice(st.gang.indexOf(m), 1);
+    puff(m.x, m.y, true);
+    beep('ko');
+    coins += 4; store.set('bairro.moedas', coins);
+    st.kos = (st.kos || 0) + 1;
+    addHeat(.3);
+    if (!st.gang.some(o => o.crew === m.crew)) {
+      st.respawn.push({ crew: m.crew, t: 75 });
+      coins += 10; store.set('bairro.moedas', coins);
+      toast(GANG_BY[m.gang].name + ': grupo derrotado! +14 moedas'); beep('coin');
+    } else toast('Derrubou um da ' + GANG_BY[m.gang].name + '! +4 moedas');
+  }
+  function hurt(n) {
+    if (phase !== 'play') return;
+    st.hp -= n * (st.pl.car ? .5 : 1);
+    st.hurtT = .35; st.calmT = 0;
+    beep('hurt');
+    if (st.hp <= 0) knockedDown();
+  }
+  function boltsUpdate(dt) {
+    for (let i = st.bolts.length - 1; i >= 0; i--) {
+      const b = st.bolts[i];
+      let gone = false;
+      for (let s = 0; s < 3 && !gone; s++) {
+        b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
+        if (heightAt(b.x, b.y) > .9 || b.x < 0 || b.y < 0 || b.x > MW || b.y > MW) { gone = true; puff(b.x, b.y); break; }
+        if (b.who === 'pl') {
+          for (const m of st.gang) if (Math.hypot(m.x - b.x, m.y - b.y) < .45) {
+            m.hp -= b.dmg; m.flash = .15; gone = true;
+            if (m.state !== 'fight') alertCrew(m);
+            if (m.hp <= 0) knockOut(m);
+            break;
+          }
+          if (gone) break;
+          for (const p of st.peds) if (p.jump <= 0 && Math.hypot(p.x - b.x, p.y - b.y) < .4) {
+            gone = true; p.say = pick(Math.random, ['Ai! Para com isso!', 'Socorro!', 'Ei! Que isso?']); p.sayT = 1.6;
+            dodge(p, { x: b.x - b.vx, y: b.y - b.vy, a: Math.atan2(b.vy, b.vx) }); p.sp = 2.4; addHeat(.6); break;
+          }
+          if (gone) break;
+          for (const c of st.cars) {
+            if (c === st.pl.car || Math.abs(c.x - b.x) > 1.2 || Math.abs(c.y - b.y) > 1.2) continue;
+            if (!carCircles(c.x, c.y, c.a).some(q => Math.hypot(q[0] - b.x, q[1] - b.y) < .5)) continue;
+            gone = true; puff(b.x, b.y);
+            if (c.kind === 'police') { addHeat(.7); c.say = 'Ei! Isso é com a guarda!'; c.sayT = 1.2; }
+            else if (c.drv === 'ai') { c.say = 'Meu carro!'; c.sayT = 1.2; c.v = 0; c.wait = 1.5; addHeat(.3); }
+            break;
+          }
+        } else {
+          const p = plPos();
+          if (Math.hypot(p.x - b.x, p.y - b.y) < (st.pl.car ? .8 : .42)) { gone = true; hurt(b.dmg); break; }
+        }
+      }
+      b.life -= dt;
+      if (gone || b.life <= 0) st.bolts.splice(i, 1);
+    }
+  }
+  function alertCrew(m) {
+    for (const o of st.gang) if (o.crew === m.crew && o.state !== 'fight') {
+      o.state = 'fight'; o.cool = .6 + Math.random() * .8;
+      if (Math.random() < .5) { o.say = pick(Math.random, GANG_SAY); o.sayT = 1.6; }
+    }
+  }
+  function gangUpdate(dt) {
+    const p = plPos(), playing = phase === 'play';
+    for (const m of st.gang) {
+      if (m.sayT > 0) m.sayT -= dt;
+      if (m.flash > 0) m.flash -= dt;
+      const d = Math.hypot(p.x - m.x, p.y - m.y);
+      m.moving = false;
+      let gx = null, gy = null, sp = 2.4;
+      if (m.state === 'idle') {
+        if (playing && d < 10 && canSee(m, p)) alertCrew(m);
+        // conversa parada, virando de vez em quando
+        if (Math.random() < dt * .3) m.fa += (Math.random() - .5) * 2;
+        if (Math.hypot(m.hx - m.x, m.hy - m.y) > .5) { gx = m.hx; gy = m.hy; sp = 1.6; }
+      } else {
+        if (!playing || d > 24) { m.state = 'idle'; continue; }
+        m.fa = Math.atan2(p.y - m.y, p.x - m.x);
+        if (d > 8) { gx = p.x; gy = p.y; } else if (d < 3.5) { gx = m.x - (p.x - m.x); gy = m.y - (p.y - m.y); sp = 1.8; }
+        m.cool -= dt;
+        if (m.cool <= 0 && d < 15 && canSee(m, p)) {
+          const a = Math.atan2(p.y - m.y, p.x - m.x) + (Math.random() - .5) * .22;
+          fire('gang', m.x, m.y, a, 'gang', 7);
+          m.cool = 1.1 + Math.random() * 1.1; m.flash = 0;
+          if (d < 25) beep('shot3');
+        }
+      }
+      if (gx !== null) {
+        const dx = gx - m.x, dy = gy - m.y, l = Math.hypot(dx, dy);
+        if (l > .1) {
+          const mx = dx / l * sp * dt, my = dy / l * sp * dt;
+          if (!solidAt(m.x + mx, m.y) && !carNear(m.x + mx, m.y, .25)) m.x += mx;
+          if (!solidAt(m.x, m.y + my) && !carNear(m.x, m.y + my, .25)) m.y += my;
+          if (m.state === 'idle') m.fa = Math.atan2(dy, dx);
+          m.moving = true; m.walk += sp * dt * 9;
+        }
+      }
+    }
+    for (let i = st.respawn.length - 1; i >= 0; i--) {
+      const r = st.respawn[i];
+      r.t -= dt;
+      if (r.t <= 0 && dist(HANGOUTS[r.crew], p) > 30) { spawnCrew(HANGOUTS[r.crew], r.crew); st.respawn.splice(i, 1); }
+    }
+  }
+  function picksUpdate(dt) {
+    const p = plPos();
+    for (let i = 0; i < PICKS.length; i++) {
+      if (st.pickT[i] > 0) { st.pickT[i] -= dt; continue; }
+      if (st.pl.car || dist(PICKS[i], p) > .9) continue;
+      const k = PICKS[i].kind;
+      if (k === 'lanche') {
+        if (st.hp >= 100) continue;
+        st.hp = Math.min(100, st.hp + 45); st.pickT[i] = 45;
+        toast('Lanche! +45 de vida'); beep('coin');
+      } else {
+        const W = WEAPONS[k];
+        if (st.weapon && st.weapon.kind === k) st.weapon.ammo += W.ammo;
+        else st.weapon = { kind: k, ammo: W.ammo };
+        st.pickT[i] = 60; st.emptyTip = false;
+        toast('Pegou: ' + W.name + ' (' + st.weapon.ammo + ' tiros). ' + (coarse.matches ? 'Atirar' : 'F') + ' atira.'); beep('pick');
+      }
+    }
+    if (st.shotT > 0) st.shotT -= dt;
+    if (st.flash > 0) st.flash -= dt;
+    if (st.hurtT > 0) st.hurtT -= dt;
+    // longe da briga, a vida volta aos pouquinhos
+    st.calmT += dt;
+    if (st.calmT > 6 && st.hp < 100) st.hp = Math.min(100, st.hp + 5 * dt);
+    for (const f of st.puffs) f.t += dt;
+    st.puffs = st.puffs.filter(f => f.t < .7);
+  }
+  function knockedDown() {
+    const lose = Math.min(coins, 15);
+    coins -= lose; store.set('bairro.moedas', coins);
+    st.fine = lose; st.weapon = null; st.hp = 0;
+    if (st.mission) st.mission = null;
+    keys.clear();
+    phase = 'down'; beep('caught'); sync();
+  }
+  function afterDown() {
+    st.heat = 0; st.hp = 100; st.bolts = [];
+    st.cars = st.cars.filter(c => c.drv !== 'police');
+    if (st.pl.car) { st.pl.car.drv = 'none'; st.pl.car.v = 0; st.pl.car = null; }
+    for (const m of st.gang) m.state = 'idle';
+    st.pl.x = START.x; st.pl.y = START.y; st.pl.fa = Math.PI / 2;
+    Object.assign(st.cam, { x: st.pl.x, y: st.pl.y, yaw: Math.PI / 2 });
+    phase = 'play'; toast('Descansou e está pronta de novo.'); sync();
   }
 
   /* ---------- rodada ---------- */
@@ -5682,7 +5919,8 @@ function mountBairroTurbo(data) {
   function newWorld() {
     nextId = 1;
     st = { v: VERSION, cars: [], peds: [], pl: { x: START.x, y: START.y, fa: Math.PI / 2, walk: 0, moving: false, car: null }, cam: { x: START.x, y: START.y, yaw: Math.PI / 2, dist: 4.4, h: 2.3 },
-      heat: 0, spawnT: 0, catchT: 0, sirenT: 0, sirenHi: false, mission: null, lock: null, toasts: [], time: 0, fine: 0, tipDrive: false, drift: 0 };
+      heat: 0, spawnT: 0, catchT: 0, sirenT: 0, sirenHi: false, mission: null, lock: null, toasts: [], time: 0, fine: 0, tipDrive: false, drift: 0,
+      hp: 100, weapon: null, bolts: [], gang: [], respawn: [], puffs: [], pickT: PICKS.map(() => 0), shotT: 0, flash: 0, hurtT: 0, calmT: 0, kos: 0 };
     const rnd = mulberry(91);
     for (const l of lots) {
       const n = Math.abs(l.cars), vert = l.h >= 3;
@@ -5696,6 +5934,7 @@ function mountBairroTurbo(data) {
     // um carro esperando pertinho de onde você começa
     const pz = lots.find(l => Math.abs(l.x + 3 - spots.pizza.x) < 1 && l.y < spots.pizza.y && l.y > spots.pizza.y - 8);
     if (pz) st.cars.push(makeCar(pz.x + 3, pz.y + 1.5, Math.PI, { col: '#ff8a1f' }));
+    HANGOUTS.forEach((h, i) => spawnCrew(h, i));
     for (let k = 0; k < PED_N; k++) spawnPed(rnd, false);
     for (let k = 0; k < TRAFFIC_N; k++) spawnTraffic(rnd, false);
   }
@@ -5728,6 +5967,11 @@ function mountBairroTurbo(data) {
     for (const t of st.toasts) t.t -= dt;
     st.toasts = st.toasts.filter(t => t.t > 0);
     if (st.pl.car) drivePlayer(dt); else walkPlayer(dt);
+    if (keys.has('fire')) shoot();
+    picksUpdate(dt);
+    gangUpdate(dt);
+    boltsUpdate(dt);
+    if (phase !== 'play') return;
     for (const c of st.cars) if (c.drv === 'police') policeUpdate(c, dt);
     worldUpdate(dt);
     if (st.pl.car && st.pl.car.sayT > 0) st.pl.car.sayT -= dt;
@@ -5740,6 +5984,7 @@ function mountBairroTurbo(data) {
     st.drift += dt * .05;
     st.cam.x = MW / 2; st.cam.y = MW / 2;
     worldUpdate(dt);
+    gangUpdate(dt);
   }
 
   function startGame() { newWorld(); phase = 'play'; toast('Ande até um carro e aperte ' + (coarse.matches ? 'Entrar' : 'Espaço') + '.'); beep('start'); sync(); }
@@ -6045,16 +6290,25 @@ function mountBairroTurbo(data) {
     box(m, -.32, .2, -.02, -.18, .24, .02, paint(0)); box(m, -.34, .24, -.02, -.3, .38, .02, paint(0));
     box(m, .28, .24, -.05, .285, .28, -.02, DARK, 'e'); box(m, .28, .24, .02, .285, .28, .05, DARK, 'e');
     meshes.cat = upload(m);
-    // estrela de cinco pontas em pé
+    // joia: um diamante de oito faces que gira
     m = [];
-    const gold = rgb('#ffd23c'), goldD = rgb('#d9a520'), pts = [];
-    for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 + Math.PI / 2, r = k % 2 ? .2 : .45; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
-    for (let k = 0; k < 10; k++) {
-      const a = pts[k], b = pts[(k + 1) % 10];
-      tri(m, [0, 0, .08], [a[0], a[1], 0], [b[0], b[1], 0], [0, 0, 1], gold);
-      tri(m, [0, 0, -.08], [b[0], b[1], 0], [a[0], a[1], 0], [0, 0, -1], goldD);
+    const gemTop = [0, .5, 0], gemBot = [0, -.5, 0], gr = [[.32, 0, 0], [0, 0, .32], [-.32, 0, 0], [0, 0, -.32]];
+    for (let k = 0; k < 4; k++) {
+      const a = gr[k], b = gr[(k + 1) % 4], nx = (a[0] + b[0]) / 2, nz = (a[2] + b[2]) / 2, l = Math.hypot(nx, .32, nz);
+      tri(m, gemTop, b, a, [nx / l, .32 / l, nz / l], paint(0, 1.1)); tri(m, gemBot, a, b, [nx / l, -.32 / l, nz / l], paint(0, .75));
     }
-    meshes.star = upload(m);
+    meshes.gem = upload(m);
+    // arma de brinquedo em blocos (cor 0 é o detalhe), com a ponta para +X
+    m = [];
+    box(m, -.06, -.04, -.035, .2, .05, .035, rgb('#3a3f46')); box(m, .2, -.02, -.025, .3, .03, .025, paint(0));
+    box(m, -.05, -.16, -.03, .03, -.04, .03, rgb('#2b2f36')); box(m, -.04, .05, -.02, .12, .08, .02, paint(0, .8));
+    meshes.gun = upload(m);
+    m = [];
+    box(m, -.25, 0, -.18, .25, .3, .18, WHITE); box(m, -.06, .3, -.14, .06, .31, .14, rgb('#e0453a'), 't'); box(m, -.14, .3, -.05, .14, .31, .05, rgb('#e0453a'), 't');
+    box(m, -.1, .3, -.03, .1, .36, .03, GRAY);
+    meshes.kit = upload(m);
+    m = []; box(m, -.2, -.04, -.04, .2, .04, .04, paint(0)); meshes.bolt = upload(m);
+    m = []; ball(m, 0, 0, 0, .5, .45, rgb('#d8d8d8'), 6); meshes.puff = upload(m);
     m = []; ring(m, 0, 0, .14, .95, 1.15, paint(0)); meshes.ring = upload(m);
     m = []; cyl(m, 0, 0, 0, 3.5, 1.05, 1.05, paint(0), 20, false); meshes.beam = upload(m);
     m = []; cyl(m, 0, 0, 0, .7, 0, .5, paint(0), 8, paint(0, .8)); box(m, -.15, .7, -.15, .15, 1.3, .15, paint(0)); meshes.drop = upload(m);
@@ -6163,7 +6417,7 @@ function mountBairroTurbo(data) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
     drawLabels(t);
-    if (phase !== 'menu') { drawGoal(); drawMinimap(t); drawToasts(); }
+    if (phase !== 'menu') { drawGoal(); drawMinimap(t); drawHud(); drawToasts(); }
   }
 
   const LIGHT_F = rgb('#fff3b0'), LIGHT_B = rgb('#d0302a'), RED = rgb('#ff3b3b'), RED_D = rgb('#7a2626'), BLUE = rgb('#3b8bff'), BLUE_D = rgb('#26357a');
@@ -6179,11 +6433,13 @@ function mountBairroTurbo(data) {
     gl.vertexAttribPointer(A.aC, 3, gl.FLOAT, false, 36, 24);
     gl.drawArrays(gl.TRIANGLES, 0, me.n);
   }
-  function personAt(p, t, me) {
+  function personAt(p, t, me, gun) {
     const lift = p.jump > 0 ? Math.sin((1 - p.jump / .35) * Math.PI) * .35 : 0, y = groundAt(p.x, p.y) + lift;
-    const moving = me ? st.pl.moving : p.wait <= 0 && p.jump <= 0, sw = moving ? Math.sin(p.walk) * .13 : 0, c = Math.cos(p.fa), s = Math.sin(p.fa);
-    drawMesh(meshes.person, model(p.x, y, p.y, p.fa), rgb(p.shirt), rgb(p.skin), rgb(me ? '#ff8a1f' : p.hair));
-    if (me) drawMesh(meshes.cap, model(p.x, y, p.y, p.fa));
+    const moving = me ? st.pl.moving : p.moving !== undefined ? p.moving : p.wait <= 0 && p.jump <= 0, sw = moving ? Math.sin(p.walk) * .13 : 0, c = Math.cos(p.fa), s = Math.sin(p.fa);
+    drawMesh(meshes.person, model(p.x, y, p.y, p.fa), p.flash > 0 ? WHITE : rgb(p.shirt), rgb(p.skin), rgb(me ? '#ff8a1f' : p.hair));
+    if (me || p.gang) drawMesh(meshes.cap, model(p.x, y, p.y, p.fa));
+    // arma na mão direita (o lado +Z do boneco)
+    if (gun) drawMesh(meshes.gun, model(p.x + c * .2 - s * .24, y + .62, p.y + s * .2 + c * .24, p.fa), rgb(gun));
     drawMesh(meshes.legL, model(p.x + c * sw, y, p.y + s * sw, p.fa));
     drawMesh(meshes.legR, model(p.x - c * sw, y, p.y - s * sw, p.fa));
   }
@@ -6215,7 +6471,20 @@ function mountBairroTurbo(data) {
     for (const p of st.peds) if (near(p.x, p.y, 60)) personAt(p, t);
     const m = st.mission;
     if (m && m.pax) { m.pax.fa = Math.PI / 2; m.pax.walk = t * 6; personAt(m.pax, t); }
-    if (phase !== 'menu' && !st.pl.car) personAt(Object.assign(LIA, { x: st.pl.x, y: st.pl.y, fa: st.pl.fa, walk: st.pl.walk }), t, true);
+    if (phase !== 'menu' && !st.pl.car) personAt(Object.assign(LIA, { x: st.pl.x, y: st.pl.y, fa: st.pl.fa, walk: st.pl.walk, flash: st.hurtT > .2 ? 1 : 0 }), t, true, st.weapon ? WEAPONS[st.weapon.kind].col : null);
+    // gangues, armas e lanches no chão, tiros
+    for (const g of st.gang) if (near(g.x, g.y, 60)) {
+      personAt(g, t, false, '#e0453a');
+      if (g.state === 'fight') drawMesh(meshes.gem, model(g.x, groundAt(g.x, g.y) + 1.75 + Math.sin(t * 6) * .05, g.y, t * 3, .4), rgb(GANG_BY[g.gang].col));
+    }
+    for (let i = 0; i < PICKS.length; i++) {
+      const k = PICKS[i];
+      if (st.pickT[i] > 0 || !near(k.x, k.y, 50)) continue;
+      const y = groundAt(k.x, k.y) + .45 + Math.sin(t * 3 + i) * .08;
+      if (k.kind === 'lanche') drawMesh(meshes.kit, model(k.x, y - .2, k.y, t * 1.5 + i, 1.1));
+      else drawMesh(meshes.gun, model(k.x, y + .1, k.y, t * 1.8 + i, k.kind === 'rajada' ? 2.6 : 2.1), rgb(WEAPONS[k.kind].col));
+    }
+    for (const b of st.bolts) if (near(b.x, b.y, 50)) drawMesh(meshes.bolt, model(b.x, groundAt(b.x, b.y) + .8, b.y, Math.atan2(b.vy, b.vx)), b.who === 'pl' ? rgb('#ffe066') : rgb('#ff4d4d'));
     if (m && m.type === 'pet') for (const c of m.cats) if (near(c.x, c.y, far)) {
       const b = Math.abs(Math.sin(t * 5 + c.x)) * .08;
       drawMesh(meshes.cat, model(c.x, groundAt(c.x, c.y) + b, c.y, t * .7 + c.y), rgb(c.col));
@@ -6223,7 +6492,7 @@ function mountBairroTurbo(data) {
     // estrelas girando
     for (let i = 0; i < STARS.length; i++) {
       if (starsGot.includes(i) || !near(STARS[i].x, STARS[i].y, far)) continue;
-      drawMesh(meshes.star, model(STARS[i].x, 1.1 + Math.sin(t * 2 + i) * .15, STARS[i].y, t * 1.6 + i, 1.2));
+      drawMesh(meshes.gem, model(STARS[i].x, 1.1 + Math.sin(t * 2 + i) * .15, STARS[i].y, t * 1.6 + i, 1.1), i % 2 ? rgb('#c06bff') : rgb('#3fd8ff'));
     }
     // objetivo: seta descendo do céu e seta guia em cima de você
     if (phase !== 'menu' && m && m.target && m.type !== 'pet') {
@@ -6243,6 +6512,20 @@ function mountBairroTurbo(data) {
     for (const c of st.cars) if (near(c.x, c.y, 45)) drawMesh(meshes.shadowCar, model(c.x + .08, groundAt(c.x, c.y) + .02, c.y + .1, c.a));
     for (const p of st.peds) if (near(p.x, p.y, 35)) drawMesh(meshes.shadowPed, model(p.x, groundAt(p.x, p.y) + .02, p.y, 0));
     if (phase !== 'menu' && !st.pl.car) drawMesh(meshes.shadowPed, model(st.pl.x, groundAt(st.pl.x, st.pl.y) + .02, st.pl.y, 0));
+    for (const g of st.gang) if (near(g.x, g.y, 35)) drawMesh(meshes.shadowPed, model(g.x, groundAt(g.x, g.y) + .02, g.y, 0));
+    for (const f of st.puffs) {
+      if (!near(f.x, f.y, 50)) continue;
+      gl.uniform1f(U.uA, (1 - f.t / .7) * .7);
+      const sc = (f.big ? 1.3 : .45) * (.5 + f.t * 1.6);
+      drawMesh(meshes.puff, model(f.x, groundAt(f.x, f.y) + (f.big ? .7 : .8) + f.t, f.y, f.t * 3, sc));
+    }
+    gl.uniform1f(U.uA, .5);
+    for (let i = 0; i < PICKS.length; i++) {
+      const k = PICKS[i];
+      if (st.pickT[i] > 0 || !near(k.x, k.y, 40)) continue;
+      drawMesh(meshes.ring, model(k.x, groundAt(k.x, k.y) - .1, k.y, 0, .45), k.kind === 'lanche' ? rgb('#ff6b6b') : rgb(WEAPONS[k.kind].col));
+    }
+    gl.uniform1f(U.uA, .28);
     if (phase !== 'menu') {
       const pulse = 1 + Math.sin(t * 3) * .06;
       for (const id in MARKERS) {
@@ -6300,7 +6583,19 @@ function mountBairroTurbo(data) {
       const c = nearestCar();
       if (c) { const q = proj(c.x, 1.7, c.y); if (q) pill((coarse.matches ? 'Entrar' : 'Espaço: entrar') + (c.drv === 'ai' ? ' (é de alguém!)' : ''), q[0], q[1], 'rgba(255,255,255,.92)', '#1d2226', px * .9); }
     }
-    for (const p of st.peds.filter(p => p.sayT > 0).concat(st.cars.filter(c => c.sayT > 0))) {
+    for (let i = 0; i < HANGOUTS.length; i++) {
+      const h = HANGOUTS[i];
+      if (!st.gang.some(g => g.crew === i && g.state === 'idle') || !close(h.x, h.y, 28)) continue;
+      const q = proj(h.x, 2.4, h.y);
+      if (q) pill(GANG_BY[h.gang].name, q[0], q[1], 'rgba(15,20,25,.82)', GANG_BY[h.gang].col, px * .85);
+    }
+    for (let i = 0; i < PICKS.length; i++) {
+      const k = PICKS[i];
+      if (st.pickT[i] > 0 || !close(k.x, k.y, 12)) continue;
+      const q = proj(k.x, 1.3, k.y);
+      if (q) pill(k.kind === 'lanche' ? 'Lanche' : WEAPONS[k.kind].name, q[0], q[1], 'rgba(15,20,25,.75)', k.kind === 'lanche' ? '#ff8a8a' : WEAPONS[k.kind].col, px * .8);
+    }
+    for (const p of st.peds.filter(p => p.sayT > 0).concat(st.cars.filter(c => c.sayT > 0), st.gang.filter(g => g.sayT > 0))) {
       if (!close(p.x, p.y, 30)) continue;
       const q = proj(p.x, p.kind ? 1.6 : 1.8, p.y);
       if (q) pill(p.say, q[0], q[1], 'rgba(255,255,255,.95)', '#1d2226', px * .85);
@@ -6326,8 +6621,10 @@ function mountBairroTurbo(data) {
     ctx.imageSmoothingEnabled = false; ctx.drawImage(mini, x0, y0, size, size); ctx.imageSmoothingEnabled = true;
     const dot = (p, col, r) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x0 + p.x * k, y0 + p.y * k, r, 0, TAU); ctx.fill(); };
     const r = Math.max(2.5, size / 60);
+    for (const g of GANGS) { ctx.fillStyle = g.col + '40'; ctx.fillRect(x0 + g.bx[0] * P * k, y0 + g.by[0] * P * k, (g.bx[1] - g.bx[0] + 1) * P * k + RD * k, (g.by[1] - g.by[0] + 1) * P * k + RD * k); }
+    for (let i = 0; i < PICKS.length; i++) if (st.pickT[i] <= 0 && PICKS[i].kind !== 'lanche' && dist(PICKS[i], plPos()) < 30) dot(PICKS[i], WEAPONS[PICKS[i].kind].col, r * .7);
     if (!st.mission) for (const id in MARKERS) if (spots[id] && (id !== 'paint' || level())) dot(spots[id], MARKERS[id].col, r);
-    for (let i = 0; i < STARS.length; i++) if (!starsGot.includes(i) && dist(STARS[i], plPos()) < 25) dot(STARS[i], '#ffd23c', r * .7);
+    for (let i = 0; i < STARS.length; i++) if (!starsGot.includes(i) && dist(STARS[i], plPos()) < 25) dot(STARS[i], '#c06bff', r * .7);
     for (const c of st.cars) if (c.drv === 'police' && !c.leave) dot(c, Math.floor(t * 6) % 2 ? '#ff3b3b' : '#3b8bff', r);
     if (st.mission) {
       if (st.mission.type === 'pet') for (const c of st.mission.cats) dot(c, '#ff6fae', r * .9);
@@ -6339,6 +6636,26 @@ function mountBairroTurbo(data) {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, -s * .65); ctx.lineTo(-s * .35, 0); ctx.lineTo(-s * .7, s * .65); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
+  }
+  function drawHud() {
+    const W = viewW, H = viewH, px = Math.max(12, H * .03), x = Math.round(Math.max(10, W * .014)), y = x;
+    // levou tiro: borda vermelha
+    if (st.hurtT > 0) {
+      const g = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .7);
+      g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, 'rgba(255,40,40,' + (st.hurtT * 1.2).toFixed(2) + ')');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    const bw = Math.round(px * 7), bh = Math.round(px * .7);
+    ctx.fillStyle = 'rgba(12,16,20,.75)'; rr(x, y, bw + px * 2.4, px * (st.weapon ? 3.4 : 1.9), px * .4); ctx.fill();
+    ctx.font = uiFont(px); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ff5a6e'; ctx.fillText('♥', x + px * .45, y + px * .95);
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x + px * 1.7, y + px * .95 - bh / 2, bw, bh);
+    const hp = Math.max(0, st.hp) / 100;
+    ctx.fillStyle = hp > .5 ? '#5ad16a' : hp > .25 ? '#f2c200' : '#ff4d4d'; ctx.fillRect(x + px * 1.7, y + px * .95 - bh / 2, bw * hp, bh);
+    if (st.weapon) {
+      const W2 = WEAPONS[st.weapon.kind];
+      ctx.fillStyle = W2.col; ctx.fillText(W2.name + ' · ' + st.weapon.ammo + ' tiros', x + px * .45, y + px * 2.45);
+    }
   }
   function drawToasts() {
     const W = viewW, H = viewH, px = Math.max(12, H * .032);
@@ -6363,7 +6680,7 @@ function mountBairroTurbo(data) {
     setText('coins', String(coins));
     setText('mission', m ? m.label : 'Passear');
     setText('timer', m ? fmt(m.t) : '--');
-    setText('heat', lv ? '●'.repeat(lv) + '○'.repeat(3 - lv) : 'Tranquila');
+    setText('heat', '★'.repeat(lv) + '☆'.repeat(5 - lv));
     if (shown.alert !== !!lv) { shown.alert = !!lv; $('heat').classList.toggle('alert', !!lv); }
     setText('stars', starsGot.length + '/' + STARS.length);
     setText('actBtn', st.pl.car ? 'Sair' : 'Entrar');
@@ -6387,16 +6704,22 @@ function mountBairroTurbo(data) {
         '<li><span class="n">1</span><span><b>Missões.</b> Os círculos coloridos dão moedas: entregas da pizzaria, táxi, corrida e gatinhos fujões.</span></li>' +
         '<li><span class="n">2</span><span><b>Carros.</b> Chegue perto e aperte ' + key + '. Carro estacionado é livre; o que está andando tem dono, e a guarda apita.</span></li>' +
         '<li><span class="n">3</span><span><b>Guarda.</b> Bater e assustar as pessoas também dá apito. Fuja até a viatura perder você ou passe na Pintura. Se ela te parar, tem multa.</span></li>' +
+        '<li><span class="n">4</span><span><b>Armas e gangues.</b> Pegue armas no chão e aperte ' + (coarse.matches ? 'Atirar' : 'F') + '. A Gangue do Raio (amarela) e a Gangue Sombra (roxa) defendem seus bairros. Atirar faz subir o procurado, de 1 a 5 estrelas, e cada estrela traz mais uma viatura.</span></li>' +
         '</ol>' +
-        '<p class="small">Tem ' + STARS.length + ' estrelas douradas escondidas pelos quarteirões. Você já achou ' + starsGot.length + '.</p>' +
+        '<p class="small">Tem ' + STARS.length + ' joias escondidas pelos quarteirões. Você já achou ' + starsGot.length + '.</p>' +
         '<p class="small">▲ anda e acelera, ▼ volta e dá ré, ◀ ▶ viram, a pé ou de carro. A câmera vai atrás de você.</p>' +
         '<div class="row"><span class="label">Som</span><div class="seg" role="group">' + seg('sound', [[true, 'Ligado'], [false, 'Desligado']], sound) + '</div></div>' +
         '<div class="btns">' + btn('play', 'Jogar', 'primary') + '</div></div>';
     } else if (phase === 'paused') {
-      html = '<div class="card"><h2>Pausa</h2><p class="small">Moedas: ' + coins + ' · Estrelas: ' + starsGot.length + '/' + STARS.length + (raceBest ? ' · Corrida: ' + (raceBest / 10).toFixed(1) + ' s' : '') + '</p><div class="btns">' + btn('resume', 'Continuar', 'primary') + btn('restart', 'Recomeçar') + btn('menu', 'Menu') + '</div></div>';
+      html = '<div class="card"><h2>Pausa</h2><p class="small">Moedas: ' + coins + ' · Joias: ' + starsGot.length + '/' + STARS.length + (raceBest ? ' · Corrida: ' + (raceBest / 10).toFixed(1) + ' s' : '') + '</p><div class="btns">' + btn('resume', 'Continuar', 'primary') + btn('restart', 'Recomeçar') + btn('menu', 'Menu') + '</div></div>';
+    } else if (phase === 'down') {
+      html = '<div class="card"><h2>A Lia desmaiou!</h2>' +
+        '<p>Levou tiro demais da gangue. Acordou na pizzaria' + (st.fine ? ', sem ' + st.fine + ' moedas' : '') + ' e sem a arma.</p>' +
+        '<p class="small">Dica: ache um lanche no chão para recuperar a vida, ou fique longe da briga um pouco.</p>' +
+        '<div class="btns">' + btn('wake', 'Continuar', 'primary') + '</div></div>';
     } else if (phase === 'caught') {
       html = '<div class="card"><h2>A guarda te parou!</h2>' +
-        '<p>' + (st.fine ? 'Multa de ' + st.fine + ' moedas.' : 'Desta vez foi só um aviso.') + ' Dirija com cuidado e respeite as pessoas na calçada.</p>' +
+        '<p>' + (st.fine ? 'Multa de ' + st.fine + ' moedas.' : 'Desta vez foi só um aviso.') + (st.lostGun ? ' A arma ficou com a guarda.' : '') + ' Dirija com cuidado e respeite as pessoas na calçada.</p>' +
         '<div class="btns">' + btn('free', 'Continuar', 'primary') + '</div></div>';
     }
     overlay.hidden = !html;
@@ -6413,6 +6736,7 @@ function mountBairroTurbo(data) {
     else if (a === 'resume') resume();
     else if (a === 'menu') toMenu();
     else if (a === 'free') afterCaught();
+    else if (a === 'wake') afterDown();
     else if (a === 'sound') { sound = b.dataset.val === 'true'; store.set('bairro.sound', sound); if (sound) beep('coin'); sync(); }
   });
   pauseBtn.addEventListener('click', e => { if (phase === 'paused') resume(); else pause(); if (e.detail) pauseBtn.blur(); });
@@ -6435,10 +6759,10 @@ function mountBairroTurbo(data) {
         start: [[392, .08], [523, .08], [659, .12]], coin: [[988, .06], [1319, .12]], star: [[784, .07], [988, .07], [1175, .07], [1568, .16]],
         door: [[220, .05], [180, .05]], horn: [[415, .22]], horn2: [[370, .12], [370, .12]], bump: [[110, .1]], no: [[180, .07]],
         whistle: [[1760, .1], [1568, .08], [1760, .2]], siren1: [[740, .2]], siren2: [[587, .2]], check: [[880, .06], [1175, .1]],
-        cat: [[1046, .05], [784, .1]], fail: [[392, .12], [330, .12], [262, .25]], caught: [[523, .12], [392, .12], [262, .3]]
+        cat: [[1046, .05], [784, .1]], shot: [[620, .05]], shot2: [[760, .035]], shot3: [[300, .05]], ko: [[523, .06], [392, .06], [262, .12]], hurt: [[150, .08]], pick: [[523, .05], [784, .05], [1046, .08]], fail: [[392, .12], [330, .12], [262, .25]], caught: [[523, .12], [392, .12], [262, .3]]
       }[kind];
-      const type = kind === 'horn' || kind === 'horn2' ? 'sawtooth' : kind === 'whistle' || kind.startsWith('siren') ? 'sine' : kind === 'bump' ? 'square' : 'triangle';
-      const vol = kind.startsWith('siren') ? .03 : kind.startsWith('horn') ? .05 : .08;
+      const type = kind === 'horn' || kind === 'horn2' ? 'sawtooth' : kind === 'whistle' || kind.startsWith('siren') ? 'sine' : kind === 'bump' || kind.startsWith('shot') || kind === 'hurt' ? 'square' : 'triangle';
+      const vol = kind === 'shot3' ? .025 : kind.startsWith('shot') ? .04 : kind.startsWith('siren') ? .03 : kind.startsWith('horn') ? .05 : .08;
       let t = actx.currentTime;
       for (const [f, d] of notes) {
         const o = actx.createOscillator(), v = actx.createGain();
@@ -6463,11 +6787,12 @@ function mountBairroTurbo(data) {
     }
     if (phase !== 'play') return;
     if (k) { e.preventDefault(); keys.add(k); }
-    else if (confirm || e.code === 'KeyE' || e.code === 'KeyF') { e.preventDefault(); if (!e.repeat) action(); }
+    else if (confirm || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) action(); }
+    else if (e.code === 'KeyF' || e.code === 'KeyX') { e.preventDefault(); keys.add('fire'); }
     else if (e.code === 'KeyH') { e.preventDefault(); if (!e.repeat) horn(); }
     else if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); pause(); }
   });
-  on(window, 'keyup', e => { const k = MOVE_KEYS[e.code]; if (k) keys.delete(k); });
+  on(window, 'keyup', e => { const k = MOVE_KEYS[e.code]; if (k) keys.delete(k); if (e.code === 'KeyF' || e.code === 'KeyX') keys.delete('fire'); });
 
   document.querySelectorAll('#pad [data-k]').forEach(b => {
     const k = b.dataset.k;
@@ -6475,10 +6800,15 @@ function mountBairroTurbo(data) {
     b.addEventListener('pointerdown', e => { e.preventDefault(); if (phase === 'play') { keys.add(k); b.classList.add('down'); } });
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
   });
-  document.querySelectorAll('#pad [data-a]').forEach(b => b.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    if (b.dataset.a === 'act') action(); else horn();
-  }));
+  document.querySelectorAll('#pad [data-a]').forEach(b => {
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (b.dataset.a === 'act') action();
+      else if (b.dataset.a === 'fire') { if (phase === 'play') { keys.add('fire'); b.classList.add('down'); } }
+      else horn();
+    });
+    if (b.dataset.a === 'fire') { const up = () => { keys.delete('fire'); b.classList.remove('down'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up); }
+  });
 
   on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
   on(window, 'blur', () => { keys.clear(); pause(); });
@@ -6646,7 +6976,7 @@ const GAME_LIST = [
     desc: 'Tiro em primeira pessoa numa estação tomada por criaturas. Ache os cartões, abra as portas e chegue à saída.',
     rec: () => { const b = readNum('abismo.best.normal'); return ['Melhor tempo no Normal', b ? Math.floor(b / 60) + ':' + String(b % 60).padStart(2, '0') : '--:--']; } },
   { id: 'bairro-turbo', name: 'Bairro Turbo', mount: mountBairroTurbo, thumb: thumbBairro,
-    desc: 'Uma cidade grande em 3D para explorar a pé ou de carro, com a câmera atrás de você: entregas, táxi, corrida, gatinhos fujões e a guarda de olho.',
+    desc: 'Uma cidade grande em 3D para explorar a pé ou de carro, com a câmera atrás de você: missões, armas no chão, gangues e procurado de até 5 estrelas.',
     rec: () => ['Moedas guardadas', String(readNum('bairro.moedas'))] }
 ];
 const GAME_BY_ID = {};
