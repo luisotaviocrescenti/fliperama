@@ -7,6 +7,7 @@ Os jogos de hoje:
 - **Cobrinha.** Uma cobra-do-milho num jardim, com cinco modos (Clássico, Contra o relógio, Pedregulho, Turbo e Zen), velocidade de 1 a 9 e ciclo de dia e noite.
 - **Pega-pega.** Num galpão, você tem um minuto para montar o esconderijo levantando caixas e rampas e mais um minuto para fugir do pegador, que só consegue empurrar.
 - **Abismo.** Tiro em primeira pessoa numa estação de pesquisa escura, iluminada pela lanterna presa na arma. Os bichos são modelos 3D montados e animados por código, com sombra no chão e sangue que mancha o piso. No fim, atrás da porta azul, fica o ninho da Rainha: a porta se tranca, ela cospe leques de ácido, solta filhotes da barriga e avança de carga, e o painel de saída só destrava quando ela cai. Nome, mapa, desenhos e sons são originais. O quarto passa pelo Bairro Turbo: trânsito rodando, entrar e sair do carro, as quatro missões, a guarda chegando e desistindo.
+- **Bairro Turbo.** Uma cidade em 3D, com 10 × 10 quarteirões, para explorar a pé ou de carro com a câmera atrás de você. Tem trânsito, gente na calçada, missões (entregas da pizzaria, táxi, corrida e gatinhos fujões), quinze estrelas escondidas e uma guarda de trânsito de brinquedo que apita para quem pega o carro dos outros, bate ou assusta as pessoas. ▲ anda e acelera, ▼ volta e dá ré, ◀ ▶ viram. O 3D é desenhado com WebGL, sem biblioteca de fora. Nome, cidade, personagens e desenhos são originais.
 
 Os recordes e as configurações ficam salvos no navegador de quem joga.
 
