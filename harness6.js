@@ -77,6 +77,26 @@ B.run(3000);
 B.key('Space'); B.key('Space', true);
 ok(s.st.pl.car === null, 'Espaço sai do carro parado');
 
+// 3b) direção fácil: seta para trás dá ré reta, sem curva; andando para a frente, freia antes
+const R = makeEnv(19);
+R.click({ act: 'play' });
+s = R.snap();
+const rc = s.st.cars.find(c => c.drv === 'ai');
+s.st.pl.car = rc; rc.drv = 'player'; rc.path = [];
+const free = () => { s.st.cars = s.st.cars.filter(c => c === rc); s.st.peds.length = 0; };
+// põe o carro no meio de uma rua comprida (horizontal), virado para a direita, e tira o resto do caminho
+Object.assign(rc, { x: 20, y: 25, a: 0, v: 0 }); free();
+R.key('ArrowLeft'); R.run(1000); R.key('ArrowLeft', true);
+ok(rc.x < 19 && Math.abs(rc.a) < .02 && Math.abs(rc.y - 25) < .05, 'de ré em linha reta (andou ' + (20 - rc.x).toFixed(1) + ', virou ' + rc.a.toFixed(3) + ')');
+Object.assign(rc, { x: 15, y: 25, a: 0, v: 8 }); free();
+R.key('ArrowLeft'); R.run(400);
+ok(Math.abs(rc.a) < .02, 'rápido e seta para trás: freia reto (virou ' + rc.a.toFixed(3) + ')');
+R.run(800); R.key('ArrowLeft', true);
+ok(rc.v < 0 && Math.abs(rc.a) < .02, 'depois de frear, engata a ré reta');
+Object.assign(rc, { x: 20, y: 25, a: 0, v: 0 }); free();
+R.key('ArrowRight'); R.run(800); R.key('ArrowRight', true);
+ok(rc.x > 21 && Math.abs(rc.a) < .02, 'seta para a frente anda reto');
+
 // 4) missão de pizza: começa no círculo e entrega
 const C = makeEnv(7);
 C.click({ act: 'play' });
