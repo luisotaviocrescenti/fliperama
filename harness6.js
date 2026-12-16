@@ -7,7 +7,7 @@ const ok = (cond, msg) => { console.log((cond ? 'ok   ' : 'FALHA') + ' ' + msg);
 function makeEnv(seed) {
   const listeners = {};
   const on = key => (type, fn) => { (listeners[key + ':' + type] ||= []).push(fn); };
-  const ctxObj = new Proxy({ measureText: s => ({ width: String(s).length * 7 }) }, { get: (t, k) => k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
+  const ctxObj = new Proxy({ measureText: s => ({ width: String(s).length * 7 }), createRadialGradient: () => ({ addColorStop() {} }) }, { get: (t, k) => k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
   const els = {};
   const el = id => ({ id, style: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, getContext: () => ctxObj, width: 0, height: 0, clientWidth: 1000,
     hidden: false, textContent: '', innerHTML: '', dataset: {}, querySelectorAll: () => [], querySelector: () => null, contains: () => false,
@@ -179,6 +179,44 @@ ok(!s.st.mission && F.G.localStorage.getItem('bairro.corrida'), 'corrida termina
 
 // 8) estado salvo volta pausado
 const snap = JSON.parse(JSON.stringify(F.snap()));
-ok(snap.st.v === 2, 'estado vira JSON (' + JSON.stringify(snap).length + ' bytes)');
+ok(snap.st.v === 3, 'estado vira JSON (' + JSON.stringify(snap).length + ' bytes)');
+// 9) armas, gangues e procurado de 1 a 5
+const K = makeEnv(29);
+K.click({ act: 'play' });
+s = K.snap();
+ok(s.st.gang.length === 18, 'duas gangues, 18 pessoas (' + s.st.gang.length + ')');
+// a primeira pistola fica perto do começo: pisa em cima
+// pega a arma andando por cima de todas as posições perto do começo até mudar st.weapon
+const sx = s.st.pl.x, sy = s.st.pl.y;
+outer: for (let dx = -7; dx <= 7; dx += .5) for (let dy = -7; dy <= 7; dy += .5) {
+  s.st.pl.x = sx + dx; s.st.pl.y = sy + dy; K.run(16);
+  if (s.st.weapon) break outer;
+}
+ok(s.st.weapon && s.st.weapon.kind === 'pistola' && s.st.weapon.ammo === 24, 'pega a pistola no chão perto do começo');
+// leva a Lia para perto de um da gangue, mirando nele
+const foe = s.st.gang[0];
+Object.assign(s.st.pl, { x: foe.x - 5, y: foe.y, fa: 0, car: null });
+let ok1 = false;
+for (let i = 0; i < 40; i++) { s.st.pl.x = foe.x - 5; s.st.pl.y = foe.y; s.st.pl.fa = Math.atan2(foe.y - s.st.pl.y, foe.x - s.st.pl.x); s.st.hp = 100; K.key('KeyF'); K.run(100); K.key('KeyF', true); if (s.st.gang.filter(g => g.crew === foe.crew).length < 3) { ok1 = true; break; } }
+ok(ok1, 'tiros derrubam um da gangue');
+const crewOn = s.st.gang.filter(g => g.crew === foe.crew);
+ok(crewOn.length && crewOn.every(g => g.state === 'fight'), 'o resto do grupo parte para a briga');
+// a gangue atira de volta
+s.st.hp = 100;
+const hp0 = s.st.hp;
+for (let i = 0; i < 30 && s.st.hp === hp0; i++) { s.st.pl.x = crewOn[0].x - 6; s.st.pl.y = crewOn[0].y; K.run(200); }
+ok(s.st.hp < hp0, 'a gangue acerta a Lia (vida ' + Math.round(s.st.hp) + ')');
+// vida zerada: desmaia e acorda sem arma
+s.st.hp = 3; s.st.calmT = 0;
+for (let i = 0; i < 60 && K.snap().phase === 'play'; i++) { s.st.pl.x = crewOn[0].x - 6; s.st.pl.y = crewOn[0].y; K.run(200); }
+ok(K.snap().phase === 'down', 'sem vida, a Lia desmaia');
+K.click({ act: 'wake' }); s = K.snap();
+ok(s.phase === 'play' && s.st.hp === 100 && !s.st.weapon, 'acorda com vida cheia e sem arma');
+// procurado sobe até 5 estrelas e traz 5 viaturas
+s.st.heat = 5.5;
+for (let i = 0; i < 80; i++) { s.st.catchT = 0; K.run(500); s.st.heat = 5.5; if (s.st.cars.filter(c => c.drv === 'police' && !c.leave).length >= 5) break; }
+ok(K.els.heat.textContent === '★★★★★', 'procurado mostra 5 estrelas (' + K.els.heat.textContent + ')');
+ok(s.st.cars.filter(c => c.drv === 'police' && !c.leave).length === 5, '5 estrelas, 5 viaturas (' + s.st.cars.filter(c => c.drv === 'police' && !c.leave).length + ', fase ' + K.snap().phase + ')');
+
 console.log(fails ? fails + ' falha(s)' : 'tudo certo');
 process.exitCode = fails ? 1 : 0;
