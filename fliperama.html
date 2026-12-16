@@ -2840,9 +2840,18 @@ function mountAbismo(data) {
   const FOES = {
     crawler: { hp: 45, speed: 2.6, r: .3, scale: .78, melee: [5, 10], reach: .95, cool: 1.05, pain: .55, ranged: null },
     spitter: { hp: 70, speed: 1.6, r: .3, scale: 1.02, melee: [5, 9], reach: .9, cool: 2.3, pain: .4, ranged: [8, 14] },
-    brute: { hp: 260, speed: 1.35, r: .45, scale: 1.38, melee: [16, 26], reach: 1.25, cool: 3.2, pain: .12, ranged: [15, 22] }
+    brute: { hp: 260, speed: 1.35, r: .45, scale: 1.38, melee: [16, 26], reach: 1.25, cool: 3.2, pain: .12, ranged: [15, 22] },
+    // o chefão: a Rainha do Ninho, que guarda a sala da saída
+    queen: { hp: 2400, speed: 1.2, r: .8, scale: 1, melee: [20, 30], reach: 1.45, cool: 1.5, pain: .04, ranged: [9, 14], boss: true }
   };
-  const FOE_CHAR = { z: 'crawler', f: 'spitter', m: 'brute' };
+  // tamanho da sombra no chão, meia largura ao cair morto e cor do sangue de cada bicho
+  const BODY = {
+    crawler: { shadow: .36, side: .14, blood: [118, 8, 10], pool: .42 },
+    spitter: { shadow: .3, side: .14, blood: [118, 8, 10], pool: .4 },
+    brute: { shadow: .5, side: .28, blood: [104, 6, 12], pool: .6 },
+    queen: { shadow: 1.25, side: .3, blood: [70, 104, 18], pool: 1.1 }
+  };
+  const FOE_CHAR = { z: 'crawler', f: 'spitter', m: 'brute', B: 'queen' };
   const ITEM_CHARS = 'hHaAsSGvru';
   const MAX = { hp: 100, bullets: 200, shells: 50, armor: 100 };
 
@@ -2852,6 +2861,8 @@ function mountAbismo(data) {
   low.width = RW; low.height = RH;
   const lctx = low.getContext('2d'), img = lctx.createImageData(RW, RH), buf = new Uint32Array(img.data.buffer), zbuf = new Float32Array(RW);
   const wtop = new Int16Array(RW), wbot = new Int16Array(RW);
+  // profundidade por pixel (1/distância; 0 é longe), para os bichos 3D se cruzarem certo com paredes e coisas
+  const izb = new Float32Array(RW * RH);
   const vig = document.createElement('canvas');
   vig.width = 0;
   const coarse = matchMedia('(pointer: coarse)');
@@ -2999,9 +3010,9 @@ function mountAbismo(data) {
       return rgb(r, g, b);
     }),
     mkTex((x, y) => { // rocha com veios de lava
-      const n = fbm(x, y, 17), cr = Math.abs(vnoise(x, y, 64, 19) - .5);
-      if (cr < .016) return glow(255, 110, 24);
-      if (cr < .03) return rgb(150, 44, 16);
+      const n = fbm(x, y, 17), cr = Math.abs(vnoise(x, y, 32, 19) - .5) + Math.abs(vnoise(x, y, 16, 41) - .5) * .45;
+      if (cr < .022) return glow(255, 110 + n * 60, 24);
+      if (cr < .045) return rgb(150, 44, 16);
       return rgb(44 + n * 46, 22 + n * 20, 18 + n * 12);
     })
   ];
@@ -3054,109 +3065,16 @@ function mountAbismo(data) {
     gr.addColorStop(0, 'rgb(255,255,230)'); gr.addColorStop(.45, c); gr.addColorStop(1, c);
     e.fillStyle = gr; e.beginPath(); e.arc(x, y, r, 0, TAU); e.fill();
   }
-  function pool(g, x, y, rx, ry) {
-    g.save(); g.translate(x, y); g.scale(1, ry / rx);
-    const gr = g.createRadialGradient(-rx * .2, -rx * .2, 0, 0, 0, rx);
-    gr.addColorStop(0, 'rgb(150,16,16)'); gr.addColorStop(.6, 'rgb(104,6,8)'); gr.addColorStop(1, 'rgb(62,0,2)');
-    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore();
-  }
-  const claws = (g, x, y, dir) => { for (let i = -1; i <= 1; i++) tri(g, [x + i * 4 - 2, y - 2], [x + i * 4 + 2, y - 2], [x + i * 5 + dir * 2, y + 5], '#e6dcc4'); };
-  const teeth = (g, cx, y, w, n, down) => { for (let i = 0; i < n; i++) { const x = cx - w / 2 + (i + .5) * w / n, s = w / n * .42; tri(g, [x - s, y], [x + s, y], [x, y + (down ? 7 : -7)], '#ece4cf'); } };
 
-  // f: 0 e 1 andando, 2 atacando, 4 caindo, 5 caído
-  function crawlerArt(g, e, f) {
-    const skin = [176, 172, 150], dark = [104, 98, 84], head = [158, 154, 134];
-    if (f === 5) {
-      pool(g, 64, 116, 56, 11);
-      limb(g, [[40, 108], [18, 104], [8, 112]], 9, 5, skin); limb(g, [[88, 108], [110, 104], [120, 112]], 9, 5, skin);
-      blob(g, 62, 106, 36, 12, skin); blob(g, 94, 110, 15, 9, head);
-      return;
-    }
-    const low = f === 4 ? 18 : 0, s = f === 1 ? 1 : f === 0 ? -1 : 0;
-    limb(g, [[46, 74 + low], [30, 98 + low], [36, 123]], 11, 6, dark);
-    limb(g, [[82, 74 + low], [98, 98 + low], [92, 123]], 11, 6, dark);
-    blob(g, 64, 68 + low, 42, 27, skin);
-    g.strokeStyle = css(dark, .85); g.lineWidth = 2.2;
-    for (let i = -2; i <= 2; i++) { g.beginPath(); g.arc(64 + i * 13, 76 + low, 12, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); }
-    for (let i = 0; i < 5; i++) tri(g, [36 + i * 14, 50 + low], [44 + i * 14, 50 + low], [40 + i * 14, 38 + low - (i % 2) * 4], css(dark));
-    limb(g, [[38, 84 + low], [14 + s * 6, 100 + low], [20 + s * 8, 121]], 13, 7, skin);
-    limb(g, [[90, 84 + low], [114 - s * 6, 100 + low], [108 - s * 8, 121]], 13, 7, skin);
-    claws(g, 20 + s * 8, 121, -1); claws(g, 108 - s * 8, 121, 1);
-    const hy = (f === 2 ? 82 : 90) + low, mo = f === 2 ? 13 : 5;
-    blob(g, 64, hy, 23, 18, head);
-    g.fillStyle = 'rgb(96,18,20)'; g.beginPath(); g.ellipse(64, hy + 8, 15, mo, 0, 0, TAU); g.fill();
-    teeth(g, 64, hy + 8 - mo, 26, 7, true); teeth(g, 64, hy + 8 + mo, 22, 6, false);
-    glowDot(e, 54, hy - 6, 3.4, 'rgb(255,200,40)'); glowDot(e, 74, hy - 6, 3.4, 'rgb(255,200,40)');
-  }
-  function spitterArt(g, e, f) {
-    const skin = [156, 76, 46], dark = [84, 40, 26], bone = [224, 212, 180];
-    if (f === 5) {
-      pool(g, 60, 116, 54, 10);
-      blob(g, 56, 106, 30, 11, skin); blob(g, 92, 104, 13, 11, skin); limb(g, [[96, 98], [104, 86], [100, 76]], 5, 2, bone);
-      limb(g, [[30, 108], [14, 112]], 9, 6, skin);
-      return;
-    }
-    const low = f === 4 ? 20 : 0, s = f === 1 ? 1 : f === 0 ? -1 : 0;
-    limb(g, [[54, 84 + low], [46 + s * 4, 102 + low], [54 + s * 6, 112], [48 + s * 6, 124]], 14, 7, dark);
-    limb(g, [[74, 84 + low], [82 - s * 4, 102 + low], [74 - s * 6, 112], [80 - s * 6, 124]], 14, 7, dark);
-    blob(g, 64, 68 + low, 25, 27, skin);
-    blob(g, 55, 58 + low, 12, 10, skin); blob(g, 73, 58 + low, 12, 10, skin);
-    g.strokeStyle = css(dark, .9); g.lineWidth = 1.6;
-    for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(56, 72 + i * 7 + low); g.lineTo(72, 72 + i * 7 + low); g.stroke(); }
-    g.beginPath(); g.moveTo(64, 66 + low); g.lineTo(64, 92 + low); g.stroke();
-    e.strokeStyle = 'rgb(255,150,40)'; e.lineWidth = 2.4;
-    e.beginPath(); e.moveTo(52, 52 + low); e.lineTo(57, 60 + low); e.lineTo(54, 66 + low); e.moveTo(76, 54 + low); e.lineTo(71, 61 + low); e.lineTo(75, 68 + low); e.stroke();
-    blob(g, 40, 50 + low, 11, 10, dark); blob(g, 88, 50 + low, 11, 10, dark);
-    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) tri(g, [64 + sx * (20 + i * 6), 46 + low], [64 + sx * (26 + i * 6), 46 + low], [64 + sx * (24 + i * 7), 32 + low - i * 3], css(bone));
-    if (f === 2) {
-      limb(g, [[42, 52], [30, 34], [44, 18]], 11, 7, skin); limb(g, [[86, 52], [98, 34], [84, 18]], 11, 7, skin);
-      glowDot(e, 64, 16, 15, 'rgb(255,130,30)');
-    } else {
-      limb(g, [[42, 52 + low], [33 - s * 3, 72 + low], [37 - s * 4, 90 + low]], 11, 7, skin);
-      limb(g, [[86, 52 + low], [95 + s * 3, 72 + low], [91 + s * 4, 90 + low]], 11, 7, skin);
-      claws(g, 37 - s * 4, 92 + low, -1); claws(g, 91 + s * 4, 92 + low, 1);
-    }
-    blob(g, 64, 30 + low, 14, 16, skin);
-    limb(g, [[56, 22 + low], [46, 12 + low], [42, low]], 7, 2, bone); limb(g, [[72, 22 + low], [82, 12 + low], [86, low]], 7, 2, bone);
-    g.fillStyle = 'rgb(54,10,8)'; g.beginPath(); g.ellipse(64, 39 + low, 7, f === 2 ? 5 : 2.5, 0, 0, TAU); g.fill();
-    glowDot(e, 58, 28 + low, 2.8, 'rgb(255,80,30)'); glowDot(e, 70, 28 + low, 2.8, 'rgb(255,80,30)');
-  }
-  function bruteArt(g, e, f) {
-    const skin = [122, 106, 132], dark = [68, 58, 78], bone = [232, 224, 198], plate = [74, 74, 82];
-    if (f === 5) { pool(g, 64, 116, 62, 12); blob(g, 60, 104, 42, 15, skin); blob(g, 104, 106, 15, 12, skin); blob(g, 22, 108, 13, 10, dark); return; }
-    const low = f === 4 ? 20 : 0, s = f === 1 ? 1 : f === 0 ? -1 : 0;
-    limb(g, [[50, 94 + low], [46 + s * 3, 110 + low], [48 + s * 4, 122]], 24, 18, dark);
-    limb(g, [[78, 94 + low], [82 - s * 3, 110 + low], [80 - s * 4, 122]], 24, 18, dark);
-    blob(g, 64, 66 + low, 40, 34, skin);
-    blob(g, 64, 80 + low, 24, 18, [140, 124, 146]);
-    g.strokeStyle = css(dark, .8); g.lineWidth = 2;
-    g.beginPath(); g.moveTo(48, 58 + low); g.lineTo(60, 70 + low); g.moveTo(76, 54 + low); g.lineTo(70, 66 + low); g.stroke();
-    blob(g, 30, 44 + low, 17, 13, plate); blob(g, 98, 44 + low, 17, 13, plate);
-    g.fillStyle = '#c8c8cc';
-    for (const [x, y] of [[24, 42], [34, 40], [94, 40], [104, 42]]) { g.beginPath(); g.arc(x, y + low, 1.8, 0, TAU); g.fill(); }
-    if (f === 2) {
-      limb(g, [[30, 48], [20, 26], [26, 8]], 24, 20, skin); limb(g, [[98, 48], [108, 26], [102, 8]], 24, 20, skin);
-      blob(g, 26, 8, 14, 12, dark); blob(g, 102, 8, 14, 12, dark);
-    } else {
-      limb(g, [[28, 50 + low], [16 - s * 2, 80 + low], [20 - s * 3, 104 + low]], 24, 20, skin);
-      limb(g, [[100, 50 + low], [112 + s * 2, 80 + low], [108 + s * 3, 104 + low]], 24, 20, skin);
-      blob(g, 20 - s * 3, 110 + low, 14, 12, dark); blob(g, 108 + s * 3, 110 + low, 14, 12, dark);
-    }
-    blob(g, 64, 36 + low, 15, 13, skin);
-    g.fillStyle = css(dark); g.fillRect(50, 29 + low, 28, 4);
-    tri(g, [56, 44 + low], [60, 44 + low], [56, 54 + low], css(bone)); tri(g, [68, 44 + low], [72, 44 + low], [72, 54 + low], css(bone));
-    limb(g, [[52, 30 + low], [40, 22 + low], [38, 12 + low]], 7, 3, bone); limb(g, [[76, 30 + low], [88, 22 + low], [90, 12 + low]], 7, 3, bone);
-    glowDot(e, 58, 34 + low, 2.6, 'rgb(150,255,120)'); glowDot(e, 70, 34 + low, 2.6, 'rgb(150,255,120)');
-  }
-  const tint = (b, r, g, bl, k) => b.map(c => !c || (c >>> 24) !== 255 ? c : rgb((c & 255) + (r - (c & 255)) * k, ((c >> 8) & 255) + (g - ((c >> 8) & 255)) * k, ((c >> 16) & 255) + (bl - ((c >> 16) & 255)) * k));
+
   const SPR = {};
-  for (const [k, fn] of [['crawler', crawlerArt], ['spitter', spitterArt], ['brute', bruteArt]]) {
-    const f = [0, 1, 2, 4, 5].map(i => paint(SS, SS, (g, e) => fn(g, e, i)));
-    SPR[k] = { walk: [f[0], f[1]], attack: f[2], pain: tint(f[0], 255, 220, 220, .45), die: [f[3], f[4]] };
-  }
   SPR.fire = [0, 1].map(i => paint(SS, SS, (g, e) => {
     glowDot(e, 64, 64, 22 - i * 3, i ? 'rgb(255,120,30)' : 'rgb(255,150,40)');
     for (let k = 0; k < 5; k++) glowDot(e, 64 + Math.cos(k * 1.3 + i) * 18, 64 + Math.sin(k * 1.3 + i) * 18, 5, 'rgb(255,100,20)');
+  }));
+  SPR.acid = [0, 1].map(i => paint(SS, SS, (g, e) => {
+    glowDot(e, 64, 64, 20 - i * 3, i ? 'rgb(150,255,60)' : 'rgb(190,255,90)');
+    for (let k = 0; k < 6; k++) glowDot(e, 64 + Math.cos(k * 1.1 + i) * 17, 64 + Math.sin(k * 1.1 + i) * 17, 4.5, 'rgb(110,220,40)');
   }));
   SPR.boom = [0, 1].map(i => paint(SS, SS, (g, e) => {
     if (i) { blob(g, 64, 64, 40, 40, [70, 64, 60]); glowDot(e, 64, 64, 22, 'rgb(255,110,20)'); } else glowDot(e, 64, 64, 34, 'rgb(255,150,40)');
@@ -3164,10 +3082,6 @@ function mountAbismo(data) {
   SPR.puff = [0, 1].map(i => paint(SS, SS, (g, e) => {
     if (i) blob(g, 64, 64, 14, 14, [150, 148, 144]);
     else { glowDot(e, 64, 64, 8, 'rgb(255,220,120)'); for (let k = 0; k < 6; k++) glowDot(e, 64 + Math.cos(k) * 12, 64 + Math.sin(k) * 12, 2.5, 'rgb(255,200,80)'); }
-  }));
-  SPR.blood = [0, 1].map(i => paint(SS, SS, g => {
-    for (let k = 0; k < 9; k++) { const a = k * .7 + i, d = 6 + (k % 3) * 7 + i * 6, r = 6 - (k % 3) - i; blob(g, 64 + Math.cos(a) * d, 64 + Math.sin(a) * d + i * 8, r, r, [150, 10, 12]); }
-    blob(g, 64, 64 + i * 6, 10 - i * 3, 9 - i * 3, [170, 14, 16]);
   }));
   const box = (g, x, y, w, h, c) => {
     const gr = g.createLinearGradient(x, y, x + w, y + h);
@@ -3245,10 +3159,402 @@ function mountAbismo(data) {
     }))
   ];
 
+  /* ---------- bichos em 3D ---------- */
+
+  // cada bicho é montado com elipsoides e cones, posado de novo a cada quadro (andar, atacar, cair)
+  // e desenhado triângulo por triângulo com profundidade por pixel e luz calculada em cada vértice
+  function sphereMesh(lon, lat) {
+    const v = [], t = [];
+    for (let j = 0; j <= lat; j++) {
+      const th = Math.PI * j / lat, z = Math.cos(th), s = Math.sin(th);
+      for (let i = 0; i < lon; i++) { const ph = TAU * i / lon; v.push(Math.cos(ph) * s, Math.sin(ph) * s, z); }
+    }
+    for (let j = 0; j < lat; j++) for (let i = 0; i < lon; i++) {
+      const a = j * lon + i, b = j * lon + (i + 1) % lon, c = a + lon, d = b + lon;
+      if (j > 0) t.push(a, c, b);
+      if (j < lat - 1) t.push(b, c, d);
+    }
+    return { v: new Float32Array(v), n: new Float32Array(v), t: new Uint32Array(t), count: v.length / 3 };
+  }
+  function coneMesh(k) {
+    const v = [], n = [], t = [];
+    for (let i = 0; i < k; i++) { const a = TAU * i / k, c = Math.cos(a), s = Math.sin(a); v.push(c, s, 0); n.push(c, s, .6); }
+    v.push(0, 0, 1); n.push(0, 0, 1);
+    for (let i = 0; i < k; i++) t.push(i, (i + 1) % k, k);
+    return { v: new Float32Array(v), n: new Float32Array(n), t: new Uint32Array(t), count: k + 1 };
+  }
+  // três níveis de detalhe: quanto maior o pedaço na tela, mais redondo
+  const SPH = [sphereMesh(6, 4), sphereMesh(9, 6), sphereMesh(13, 9)], CONE = coneMesh(6);
+  const MAXV = 160;
+  const VX = new Float32Array(MAXV), VY = new Float32Array(MAXV), VZ = new Float32Array(MAXV), VT = new Float32Array(MAXV);
+  const VR = new Float32Array(MAXV), VG = new Float32Array(MAXV), VB = new Float32Array(MAXV), VC = new Uint8Array(MAXV);
+  const JIT = new Float32Array(512);
+  for (let i = 0; i < 512; i++) JIT[i] = .84 + hash2(i, 7, 77) * .3;
+
+  // peças do modelo, no espaço do bicho: x para a frente, y para a esquerda, z para cima (1 = altura da parede)
+  let parts = [];
+  // fx: 0 pele, 1 brilha sozinho (olhos, bolsas), 2 casca dura e lustrosa
+  function ellAx(c, u, v, w, rx, ry, rz, col, fx) {
+    parts.push({ m: null, big: Math.max(rx, ry, rz), C: c,
+      M: [u[0] * rx, u[1] * rx, u[2] * rx, v[0] * ry, v[1] * ry, v[2] * ry, w[0] * rz, w[1] * rz, w[2] * rz],
+      N: [u[0] / rx, u[1] / rx, u[2] / rx, v[0] / ry, v[1] / ry, v[2] / ry, w[0] / rz, w[1] / rz, w[2] / rz], col, fx: fx || 0 });
+  }
+  // elipsoide alinhado, com inclinação para a frente (pitch) e giro (yaw)
+  function ell(x, y, z, rx, ry, rz, col, fx, pitch, yaw) {
+    const cp = Math.cos(pitch || 0), sp = Math.sin(pitch || 0), cy = Math.cos(yaw || 0), sy = Math.sin(yaw || 0);
+    ellAx([x, y, z], [cp * cy, cp * sy, -sp], [-sy, cy, 0], [sp * cy, sp * sy, cp], rx, ry, rz, col, fx);
+  }
+  function frame3(a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1e-3;
+    const u = [dx / L, dy / L, dz / L], h = Math.abs(u[2]) < .9 ? [0, 0, 1] : [1, 0, 0];
+    let v = [h[1] * u[2] - h[2] * u[1], h[2] * u[0] - h[0] * u[2], h[0] * u[1] - h[1] * u[0]];
+    const vl = Math.hypot(v[0], v[1], v[2]) || 1;
+    v = [v[0] / vl, v[1] / vl, v[2] / vl];
+    return { u, v, w: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], L };
+  }
+  // membro: elipsoide esticado entre duas juntas, passando um pouco delas para emendar
+  function seg(a, b, r, col, fx) {
+    const f = frame3(a, b);
+    ellAx([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], f.u, f.v, f.w, f.L * .5 + r * .45, r, r, col, fx);
+  }
+  // chifres, garras, dentes e espinhos
+  function cone(a, b, r, col, fx) {
+    const f = frame3(a, b), L = f.L, u = f.v, v = f.w, w = f.u;
+    parts.push({ m: CONE, big: Math.max(r, L), C: a,
+      M: [u[0] * r, u[1] * r, u[2] * r, v[0] * r, v[1] * r, v[2] * r, w[0] * L, w[1] * L, w[2] * L],
+      N: [u[0] / r, u[1] / r, u[2] / r, v[0] / r, v[1] / r, v[2] / r, w[0] / L, w[1] / L, w[2] / L], col, fx: fx || 0 });
+  }
+  const mir = (q, s) => [q[0], q[1] * s, q[2]];
+  const mix = (a, b, k) => a + (b - a) * k;
+  const mix3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
+  const atkProg = e => e.state === 'attack' && e.atkDur ? Math.min(1, Math.max(0, 1 - e.attackT / e.atkDur)) : 0;
+
+  // Rastejante: anda de quatro, cotovelos para fora, boca cheia de dentes
+  function crawlerModel(e, now) {
+    const skin = [178, 170, 146], dark = [96, 90, 78], gum = [112, 20, 24], bone = [232, 224, 200], eye = [255, 200, 60];
+    const k = e.amp || 0, ph = e.walk * 2.4, atk = atkProg(e), lunge = atk ? Math.sin(Math.min(1, atk * 1.25) * Math.PI) : 0;
+    const pain = e.state === 'pain' ? 1 : 0;
+    const bz = .3 + Math.abs(Math.sin(ph)) * .035 * k + lunge * .05 - pain * .03, fwd = lunge * .12;
+    ell(fwd - .02, 0, bz, .3, .19, .13, skin, 0, .1 + lunge * .12 - pain * .25);
+    ell(fwd - .26, 0, bz + .02, .16, .16, .12, skin, 0, -.15);
+    for (let i = 0; i < 5; i++) { const x = fwd + .16 - i * .1; cone([x, 0, bz + .1 - i * .005], [x - .07, 0, bz + .2 - i * .01], .03, dark); }
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) seg([fwd + .1 - i * .1, s * .13, bz + .06], [fwd + .06 - i * .1, s * .19, bz - .04], .022, dark);
+    const hx = .32 + fwd + lunge * .06, hz = bz + .02, jaw = .1 + lunge * .5 + (Math.sin(now / 160 + e.seed) * .5 + .5) * .06;
+    ell(hx, 0, hz + .04, .13, .12, .09, skin, 0, -.1);
+    ell(hx + .05, 0, hz - .01, .08, .08, .035 + jaw * .06, gum);
+    ell(hx + .04, 0, hz - .05 - jaw * .05, .11, .09, .03, dark, 0, jaw);
+    for (const s of [-1, 0, 1]) { cone([hx + .1, s * .04, hz + .01], [hx + .11, s * .04, hz - .04], .012, bone); cone([hx + .1, s * .04 + .02, hz - .06 - jaw * .06], [hx + .11, s * .04 + .02, hz - .02 - jaw * .06], .01, bone); }
+    for (const s of [-1, 1]) ell(hx + .09, s * .065, hz + .08, .024, .024, .02, eye, 1);
+    for (const [lx, side, off] of [[.16, 1, 0], [.16, -1, Math.PI], [-.22, 1, Math.PI], [-.22, -1, 0]]) {
+      const sw = Math.sin(ph + off) * .11 * k, lift = Math.max(0, Math.cos(ph + off)) * .07 * k, front = lx > 0;
+      const sh = [lx + fwd, side * .15, bz];
+      const foot = [lx + fwd * .5 + sw + (front ? .1 + lunge * .14 : -.07), side * .31, .02 + lift + (front ? lunge * .12 : 0)];
+      const knee = [(sh[0] + foot[0]) / 2 + (front ? .03 : -.05), side * .35, bz * .8 + lift];
+      seg(sh, knee, front ? .055 : .06, front ? skin : dark); seg(knee, foot, .04, skin);
+      ell(foot[0], foot[1], foot[2] + .01, .05, .04, .022, dark);
+      for (const t of [-1, 0, 1]) cone([foot[0] + .03, foot[1] + t * .025, foot[2]], [foot[0] + .09, foot[1] + t * .03, 0], .012, bone);
+    }
+  }
+  // Cuspidor: de pé, pernas de bicho, junta fogo entre as mãos para atirar
+  function spitterModel(e, now) {
+    const skin = [150, 72, 44], dark = [76, 36, 24], bone = [226, 212, 180], ember = [255, 140, 40];
+    const k = e.amp || 0, ph = e.walk * 2.2, atk = atkProg(e), pain = e.state === 'pain' ? 1 : 0;
+    const ranged = e.attackKind === 'ranged' && atk > 0, melee = e.attackKind === 'melee' && atk > 0;
+    const pz = .36 + Math.abs(Math.sin(ph)) * .03 * k - pain * .02;
+    for (const side of [-1, 1]) {
+      const off = side > 0 ? 0 : Math.PI, sw = Math.sin(ph + off) * .13 * k, lift = Math.max(0, Math.cos(ph + off)) * .07 * k;
+      const hip = [0, side * .09, pz], knee = [.11 + sw * .5, side * .11, pz * .58 + lift], ank = [-.05 + sw, side * .11, .09 + lift], foot = [.06 + sw, side * .11, .02 + lift * .6];
+      seg(hip, knee, .06, skin); seg(knee, ank, .045, dark); seg(ank, foot, .035, dark);
+      for (const t of [-1, 1]) cone([foot[0] + .03, foot[1] + t * .02, foot[2]], [foot[0] + .09, foot[1] + t * .03, 0], .012, bone);
+    }
+    const lean = pain ? -.3 : melee ? Math.sin(atk * Math.PI) * .35 : 0;
+    ell(0, 0, pz, .1, .13, .08, dark);
+    ell(.02 + lean * .1, 0, pz + .2, .12, .15, .17, skin, 0, .15 + lean);
+    for (const s of [-1, 1]) ell(.12 + lean * .15, s * .05, pz + .24, .012, .03, .06, ember, 1);
+    const tz = pz + .32, tx = lean * .2;
+    for (const s of [-1, 1]) { ell(tx, s * .17, tz, .08, .08, .07, dark); for (let i = 0; i < 3; i++) cone([tx - .02, s * (.12 + i * .05), tz + .04], [tx - .1, s * (.14 + i * .06), tz + .14 - i * .02], .025, bone); }
+    const hz = tz + .15, hx = .05 + tx * 1.2;
+    ell(hx, 0, hz, .09, .08, .1, skin);
+    ell(hx + .06, 0, hz - .06, .05, .055, .018 + (ranged || melee ? .03 : 0), [50, 10, 8]);
+    for (const s of [-1, 1]) { cone([hx - .01, s * .05, hz + .06], [hx - .13, s * .13, hz + .17], .024, bone); ell(hx + .075, s * .035, hz + .02, .017, .017, .014, [255, 80, 30], 1); }
+    const raise = ranged ? Math.min(1, atk * 1.7) : 0, throwK = ranged ? Math.max(0, (atk - .7) / .3) : 0;
+    for (const side of [-1, 1]) {
+      const off = side > 0 ? Math.PI : 0, sw = Math.sin(ph + off) * .08 * k;
+      const sh = [tx, side * .19, tz];
+      let el = [.04 + sw, side * .27, tz - .18], hd = [.12 + sw * 1.5, side * .23, tz - .32];
+      el = mix3(el, [0, side * .22, tz + .18], raise); hd = mix3(hd, [.06, side * .1, tz + .32], raise);
+      hd = mix3(hd, [.3, side * .1, tz + .1], throwK);
+      if (melee) { const sl = Math.sin(atk * Math.PI); el = mix3(el, [.16, side * .2, tz], sl); hd = mix3(hd, [.34, side * .12, tz - .08], sl); }
+      seg(sh, el, .042, skin); seg(el, hd, .034, skin);
+      for (const t of [-1, 0, 1]) cone(hd, [hd[0] + .06, hd[1] + t * .025, hd[2] - .05], .011, bone);
+    }
+    if (raise > 0 && throwK < 1) { const r = .04 + raise * .05 + Math.sin(now / 60) * .006; ell(.07, 0, tz + .34 - throwK * .2, r, r, r, [255, 150, 50], 1); }
+  }
+  // Brutamontes: largo, ombreiras de metal, esmaga com os dois punhos
+  function bruteModel(e, now) {
+    const skin = [122, 104, 130], belly = [150, 130, 144], dark = [62, 52, 70], plate = [84, 86, 96], bone = [232, 224, 198];
+    const k = e.amp || 0, ph = e.walk * 2, atk = atkProg(e), pain = e.state === 'pain' ? 1 : 0;
+    const melee = e.attackKind === 'melee' && atk > 0, ranged = e.attackKind === 'ranged' && atk > 0;
+    const pz = .42 + Math.abs(Math.sin(ph)) * .025 * k - pain * .03 + Math.sin(now / 700 + e.seed) * .006;
+    for (const side of [-1, 1]) {
+      const off = side > 0 ? 0 : Math.PI, sw = Math.sin(ph + off) * .1 * k, lift = Math.max(0, Math.cos(ph + off)) * .05 * k;
+      const hip = [0, side * .17, pz], knee = [.07 + sw * .4, side * .2, .24 + lift], foot = [sw, side * .2, .05 + lift];
+      seg(hip, knee, .09, skin); seg(knee, foot, .08, dark);
+      ell(foot[0] + .04, foot[1], foot[2], .11, .08, .05, dark);
+    }
+    const lean = melee ? (atk < .6 ? -.15 : .35) : pain ? -.25 : .1;
+    ell(.06, 0, pz + .12, .22, .26, .2, belly);
+    ell(lean * .1, 0, pz + .3, .24, .34, .22, skin, 0, .2 + lean);
+    ell(-.13, 0, pz + .4, .16, .24, .13, skin);
+    for (const s of [-1, 1]) { ell(-.02, s * .33, pz + .42, .13, .12, .09, plate, 2); cone([-.04, s * .36, pz + .48], [-.08, s * .4, pz + .56], .03, bone); }
+    const hx = .2 + lean * .15, hz = pz + .34;
+    ell(hx, 0, hz, .1, .1, .09, skin);
+    ell(hx + .05, 0, hz + .05, .05, .09, .025, dark);
+    ell(hx + .07, 0, hz - .05, .05, .06, .02 + (melee || ranged ? .025 : 0), [40, 8, 10]);
+    for (const s of [-1, 1]) {
+      cone([hx + .07, s * .045, hz - .06], [hx + .11, s * .065, hz + .05], .018, bone);
+      cone([hx - .03, s * .07, hz + .06], [hx - .13, s * .17, hz + .16], .028, bone);
+      ell(hx + .085, s * .035, hz + .015, .016, .016, .014, [150, 255, 120], 1);
+    }
+    for (const side of [-1, 1]) {
+      const off = side > 0 ? Math.PI : 0, sw = Math.sin(ph + off) * .09 * k;
+      const sh = [-.02, side * .36, pz + .36];
+      let el = [.08 + sw, side * .46, pz + .12], fi = [.16 + sw * 1.4, side * .41, pz - .12];
+      if (melee) {
+        const up = Math.min(1, atk / .6), down = Math.max(0, (atk - .6) / .4);
+        el = mix3(el, [.04, side * .38, pz + .48], up); fi = mix3(fi, [.12, side * .24, pz + .5], up);
+        el = mix3(el, [.3, side * .3, pz + .2], down); fi = mix3(fi, [.5, side * .16, .1], down);
+      } else if (ranged) { el = mix3(el, [.2, side * .4, pz + .3], atk); fi = mix3(fi, [.4, side * .22, pz + .26], atk); }
+      seg(sh, el, .09, skin); seg(el, fi, .08, skin);
+      ell(fi[0], fi[1], fi[2], .1, .09, .09, dark);
+    }
+    if (ranged) { const r = .03 + atk * .06; ell(.45, 0, pz + .26, r, r, r, [200, 255, 140], 1); }
+  }
+  // Rainha do Ninho: corpo de aranha enorme, tronco com foices, barriga cheia de ovos acesos
+  function queenModel(e, now) {
+    const chit = [62, 52, 78], chit2 = [92, 74, 104], flesh = [134, 98, 76], bone = [224, 212, 190];
+    const k = e.amp || 0, ph = e.walk * 1.9, atk = atkProg(e), pain = e.state === 'pain' ? 1 : 0;
+    const kind = atk > 0 ? e.attackKind : null, rage = e.maxHp ? 1 - e.hp / e.maxHp : 0;
+    const br = Math.sin(now / 420 + e.seed) * .5 + .5, sacK = .55 + br * .45 + (kind === 'spawn' ? atk : 0);
+    const sac = [cl(90 + sacK * 80), cl(200 + sacK * 55), cl(50 + sacK * 40)];
+    const charge = e.state === 'charge' ? 1 : kind === 'charge' ? atk : 0;
+    const pz = .42 + Math.abs(Math.sin(ph * 2)) * .02 * k - pain * .04 - charge * .05;
+    const lean = charge * .25 + (kind === 'melee' ? Math.sin(atk * Math.PI) * .2 : 0) - pain * .2;
+    // barriga, placas e bolsas de ovos que pulsam
+    const ab = 1 + br * .04 + (kind === 'spawn' ? Math.sin(atk * Math.PI) * .12 : 0);
+    ell(-.78, 0, pz + .06, .62 * ab, .5 * ab, .38 * ab, flesh, 0, -.12);
+    ell(-.7, 0, pz + .3, .52, .36, .14, chit, 2, -.22);
+    ell(-1.05, 0, pz + .22, .3, .3, .12, chit2, 2, -.5);
+    for (const [x, y, z, r] of [[-.95, .42, .02, .08], [-1.2, .3, .18, .07], [-.62, .46, -.04, .065], [-.85, .36, .26, .06], [-1.32, .12, .02, .07]]) for (const s of [-1, 1]) ell(x, y * s * ab, pz + z, r * (.8 + br * .3), r * (.8 + br * .3), r * (.8 + br * .3), sac, 1);
+    cone([-1.32, 0, pz + .12], [-1.6, 0, pz + .4 - charge * .2], .08, chit, 2);
+    // tórax e tronco
+    ell(0, 0, pz + .04, .36, .34, .25, chit, 2);
+    for (let i = 0; i < 4; i++) cone([-.2 + i * .12, 0, pz + .24], [-.28 + i * .12, 0, pz + .42 - i * .02], .04, bone);
+    const tx = .3 + lean * .3, tz = pz + .26;
+    ell(tx, 0, tz, .18, .24, .22, chit2, 2, -.55 + lean);
+    ell(tx + .06, 0, tz - .04, .1, .18, .14, flesh, 0, -.4 + lean);
+    const hx = tx + .2 + lean * .15, hz = tz + .2 - charge * .06;
+    ell(hx, 0, hz, .15, .14, .12, flesh);
+    ell(hx - .03, 0, hz + .06, .14, .15, .06, chit, 2);
+    for (let i = -2; i <= 2; i++) cone([hx - .04, i * .055, hz + .07], [hx - .19, i * .1, hz + .16 - Math.abs(i) * .02], .025, bone);
+    for (const [y, z] of [[.035, .03], [.08, .045], [.11, .0]]) for (const s of [-1, 1]) ell(hx + .12, y * s, hz + z, .02, .02, .018, [255, 50, 30], 1);
+    const open = (kind === 'volley' ? Math.sin(atk * Math.PI) : 0) + (Math.sin(now / 200) * .5 + .5) * .15 + rage * .1;
+    ell(hx + .1, 0, hz - .07, .06, .06, .025 + open * .04, [255, 120 + open * 80, 40], kind === 'volley' ? 1 : 0);
+    for (const s of [-1, 1]) cone([hx + .08, s * .07, hz - .06], [hx + .26, s * (.02 + open * .08), hz - .13], .03, bone);
+    // braços em foice
+    for (const s of [-1, 1]) {
+      const sh = [tx + .04, s * .24, tz + .12];
+      let el = [tx + .2, s * .5, tz + .22], tip = [tx + .65, s * .26, pz - .2];
+      if (kind === 'melee') {
+        const up = Math.min(1, atk / .55), down = Math.max(0, (atk - .55) / .45);
+        el = mix3(el, [tx + .08, s * .44, tz + .34], up); tip = mix3(tip, [tx + .1, s * .36, tz + .5], up);
+        el = mix3(el, [tx + .4, s * .36, tz + .1], down); tip = mix3(tip, [tx + 1.1, s * .12, .05], down);
+      } else if (charge) { el = mix3(el, [tx + .3, s * .36, tz + .05], charge); tip = mix3(tip, [tx + .9, s * .16, tz - .05], charge); }
+      seg(sh, el, .055, chit2, 2);
+      ell(el[0], el[1], el[2], .06, .06, .06, chit, 2);
+      cone(el, tip, .05, bone, 2);
+    }
+    // seis pernas, três de cada vez no chão
+    let i = 0;
+    for (const ax of [.16, -.1, -.36]) for (const s of [-1, 1]) {
+      const grp = (i++ + (s > 0 ? 0 : 1)) & 1, off = grp ? Math.PI : 0;
+      const sw = Math.sin(ph + off) * .18 * k * (1 + charge), lift = Math.max(0, Math.cos(ph + off)) * .12 * k;
+      const hip = [ax, s * .28, pz], knee = [ax + .08 + sw * .4, s * .82, pz + .34 + lift], foot = [ax + .18 + sw - ax * .3, s * 1.12, .02 + lift * .5];
+      seg(hip, knee, .065, chit, 2); seg(knee, foot, .045, chit2, 2);
+      cone(foot, [foot[0] + .04, foot[1] * 1.03, 0], .03, bone);
+    }
+  }
+  const MODELS = { crawler: crawlerModel, spitter: spitterModel, brute: bruteModel, queen: queenModel };
+
+  // câmera do quadro, preenchida pelo render antes de desenhar bichos, sombras e partículas
+  const CAM = { x: 0, y: 0, z: .5, dx: 1, dy: 0, px: 0, py: .66, inv: 1, hz: RH / 2 };
+  // projeta um ponto do mundo; devolve a profundidade (ou 0 se estiver atrás da câmera)
+  const PJ = { x: 0, y: 0, d: 0 };
+  function project(wx, wy, wz) {
+    const rx = wx - CAM.x, ry = wy - CAM.y, d = CAM.inv * (-CAM.py * rx + CAM.px * ry);
+    if (d < .08) { PJ.d = 0; return 0; }
+    PJ.x = (RW / 2) * (1 + CAM.inv * (CAM.dy * rx - CAM.dx * ry) / d);
+    PJ.y = CAM.hz + (CAM.z - wz) * RH / d;
+    PJ.d = d;
+    return d;
+  }
+
+  // triângulo com cor e profundidade interpoladas; mode 1 escurece o que já está desenhado (sombra no chão)
+  function rasterTri(a, b, c, mode) {
+    const x0 = VX[a], y0 = VY[a], x1 = VX[b], y1 = VY[b], x2 = VX[c], y2 = VY[c];
+    const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+    if (area > -.01 && area < .01) return;
+    const minX = Math.max(0, Math.ceil(Math.min(x0, x1, x2) - .5)), maxX = Math.min(RW - 1, Math.floor(Math.max(x0, x1, x2) - .5));
+    const minY = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - .5)), maxY = Math.min(RH - 1, Math.floor(Math.max(y0, y1, y2) - .5));
+    if (minX > maxX || minY > maxY) return;
+    const ia = 1 / area;
+    const A0 = (y1 - y2) * ia, B0 = (x2 - x1) * ia, C0 = (x1 * y2 - x2 * y1) * ia;
+    const A1 = (y2 - y0) * ia, B1 = (x0 - x2) * ia, C1 = (x2 * y0 - x0 * y2) * ia;
+    const z0 = VZ[a], z1 = VZ[b], z2 = VZ[c], r0 = VR[a], r1 = VR[b], r2 = VR[c];
+    const g0 = VG[a], g1 = VG[b], g2 = VG[c], b0 = VB[a], b1 = VB[b], b2 = VB[c];
+    const E = -1e-4, A2 = -A0 - A1;
+    for (let y = minY; y <= maxY; y++) {
+      const py = y + .5;
+      // em cada linha, só o trecho de x em que os três pesos são positivos
+      const c0 = B0 * py + C0, c1 = B1 * py + C1, c2 = 1 - c0 - c1;
+      let lo = minX + .5, hi = maxX + .5;
+      if (A0 > 0) lo = Math.max(lo, (E - c0) / A0); else if (A0 < 0) hi = Math.min(hi, (E - c0) / A0); else if (c0 < E) continue;
+      if (A1 > 0) lo = Math.max(lo, (E - c1) / A1); else if (A1 < 0) hi = Math.min(hi, (E - c1) / A1); else if (c1 < E) continue;
+      if (A2 > 0) lo = Math.max(lo, (E - c2) / A2); else if (A2 < 0) hi = Math.min(hi, (E - c2) / A2); else if (c2 < E) continue;
+      const xs = Math.max(minX, Math.ceil(lo - .5)), xe = Math.min(maxX, Math.floor(hi - .5));
+      if (xs > xe) continue;
+      let w0 = A0 * (xs + .5) + c0, w1 = A1 * (xs + .5) + c1, i = y * RW + xs;
+      for (let x = xs; x <= xe; x++, w0 += A0, w1 += A1, i++) {
+        const w2 = 1 - w0 - w1;
+        if (w0 < E || w1 < E || w2 < E) continue;
+        const iz = w0 * z0 + w1 * z1 + w2 * z2;
+        if (iz <= izb[i]) continue;
+        if (mode === 1) {
+          const k = 1 - (w0 * r0 + w1 * r1 + w2 * r2), cc = buf[i];
+          buf[i] = (0xff000000 | ((((cc >> 16) & 255) * k) << 16) | ((((cc >> 8) & 255) * k) << 8) | ((cc & 255) * k)) >>> 0;
+          continue;
+        }
+        izb[i] = iz;
+        let R = w0 * r0 + w1 * r1 + w2 * r2, G = w0 * g0 + w1 * g1 + w2 * g2, B = w0 * b0 + w1 * b1 + w2 * b2;
+        if (R > 255) R = 255; if (G > 255) G = 255; if (B > 255) B = 255;
+        buf[i] = (0xff000000 | (B << 16) | (G << 8) | R) >>> 0;
+      }
+    }
+  }
+
+  // sombra macia no chão, embaixo do bicho
+  function drawShadow(x, y, rad, dark) {
+    if (!project(x, y, .004)) return;
+    VX[0] = PJ.x; VY[0] = PJ.y; VZ[0] = 1 / PJ.d; VR[0] = dark;
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const a = TAU * i / n;
+      if (!project(x + Math.cos(a) * rad, y + Math.sin(a) * rad, .004)) return;
+      VX[i + 1] = PJ.x; VY[i + 1] = PJ.y; VZ[i + 1] = 1 / PJ.d; VR[i + 1] = 0;
+    }
+    for (let i = 0; i < n; i++) rasterTri(0, i + 1, ((i + 1) % n) + 1, 1);
+  }
+
+  // posa o bicho, gira para onde ele olha (e de lado, se caiu morto) e desenha peça por peça
+  function drawFoe(e, now, L0) {
+    parts = [];
+    MODELS[e.type](e, now);
+    const B = BODY[e.type];
+    let roll = 0, lift = 0;
+    if (e.dead) { const q = Math.min(1, e.t / .45); roll = q * q * (e.type === 'queen' ? .55 : 1.4) * (e.seed > 3 ? 1 : -1); lift = Math.abs(Math.sin(roll)) * B.side; }
+    const cf = Math.cos(e.face), sf = Math.sin(e.face), cr = Math.cos(roll), sr = Math.sin(roll);
+    // R = giro no chão × tombo de lado
+    const R = [cf, sf, 0, -sf * cr, cf * cr, sr, sf * sr, -cf * sr, cr];
+    const rot = (m, o) => [R[0] * m[o] + R[3] * m[o + 1] + R[6] * m[o + 2], R[1] * m[o] + R[4] * m[o + 1] + R[7] * m[o + 2], R[2] * m[o] + R[5] * m[o + 1] + R[8] * m[o + 2]];
+    const flash = e.state === 'pain' ? .5 : e.hitT > 0 ? e.hitT * 3 : 0;
+    const dctr = Math.max(.3, project(e.x, e.y, .4) || .3);
+    const pi0 = (e.seed * 37) | 0;
+    for (let pi = 0; pi < parts.length; pi++) {
+      const P = parts[pi], C = rot(P.C, 0), M0 = rot(P.M, 0), M1 = rot(P.M, 3), M2 = rot(P.M, 6), N0 = rot(P.N, 0), N1 = rot(P.N, 3), N2 = rot(P.N, 6);
+      const cx = e.x + C[0], cy = e.y + C[1], cz = C[2] + lift;
+      const pr = P.big * RH / dctr, mesh = P.m || SPH[pr < 5 ? 0 : pr < 24 ? 1 : 2];
+      const v = mesh.v, nn = mesh.n, cnt = mesh.count, col = P.col, glowP = P.fx === 1, spec = P.fx === 2 ? .7 : .28;
+      for (let j = 0, o = 0; j < cnt; j++, o += 3) {
+        const tx = v[o], ty = v[o + 1], tz = v[o + 2];
+        const wx = cx + M0[0] * tx + M1[0] * ty + M2[0] * tz, wy = cy + M0[1] * tx + M1[1] * ty + M2[1] * tz;
+        let wz = cz + M0[2] * tx + M1[2] * ty + M2[2] * tz;
+        if (wz < .004) wz = .004;
+        if (!project(wx, wy, wz)) { VC[j] = 1; continue; }
+        VC[j] = 0; VX[j] = PJ.x; VY[j] = PJ.y; VZ[j] = 1 / PJ.d;
+        const ux = nn[o], uy = nn[o + 1], uz = nn[o + 2];
+        let nx = N0[0] * ux + N1[0] * uy + N2[0] * uz, ny = N0[1] * ux + N1[1] * uy + N2[1] * uz, nz = N0[2] * ux + N1[2] * uy + N2[2] * uz;
+        const nl = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= nl; ny *= nl; nz *= nl;
+        const vx = wx - CAM.x, vy = wy - CAM.y, vz = wz - CAM.z, vl = 1 / (Math.hypot(vx, vy, vz) || 1);
+        const toCam = -(nx * vx + ny * vy + nz * vz) * vl;
+        VT[j] = toCam;
+        if (glowP) { VR[j] = col[0]; VG[j] = col[1]; VB[j] = col[2]; continue; }
+        const facing = toCam > 0 ? toCam : 0, up = nz > -.2 ? nz + .2 : 0;
+        const jit = JIT[(j * 7 + pi * 31 + pi0) & 511];
+        const lit = L0 * (.26 + .38 * up + .46 * facing) * jit;
+        const hl = (Math.pow(facing, 16) * spec * 150 + Math.pow(1 - Math.abs(toCam), 3) * 40) * L0 + flash * 90;
+        VR[j] = col[0] * lit + hl; VG[j] = col[1] * lit + hl * .95; VB[j] = col[2] * lit + hl * 1.1;
+      }
+      const t = mesh.t;
+      for (let j = 0; j < t.length; j += 3) {
+        const a = t[j], b = t[j + 1], c = t[j + 2];
+        if (VC[a] || VC[b] || VC[c]) continue;
+        if (VT[a] + VT[b] + VT[c] < -.25) continue;
+        rasterTri(a, b, c, 0);
+      }
+    }
+  }
+
+  // respingos: sangue que cai e mancha o chão, faíscas que somem
+  function splash(x, y, z, dx, dy, n, col, spd) {
+    if (st.parts.length > 500) return;
+    for (let i = 0; i < n; i++) {
+      const s = (spd || 1) * (.6 + Math.random() * 1.8), a = Math.atan2(dy, dx) + (Math.random() - .5) * 1.6;
+      st.parts.push({ k: 'blood', x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: Math.random() * 2.2 - .3, t: 0, life: 2, sz: .012 + Math.random() * .02, c: col });
+    }
+  }
+  function sparks(x, y, z, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, s = 1 + Math.random() * 2.5;
+      st.parts.push({ k: 'spark', x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: Math.random() * 2.5, t: 0, life: .18 + Math.random() * .2, sz: .008, c: [255, 210, 120] });
+    }
+  }
+  function partsUpdate(dt) {
+    for (const q of st.parts) {
+      q.t += dt; q.vz -= 9 * dt;
+      const nx = q.x + q.vx * dt, ny = q.y + q.vy * dt;
+      if (solid(Math.floor(nx), Math.floor(ny))) { q.vx *= -.2; q.vy *= -.2; } else { q.x = nx; q.y = ny; }
+      q.z += q.vz * dt;
+      if (q.z <= 0) { q.dead = true; if (q.k === 'blood') stainFloor(q.x, q.y, q.sz * 2.2 + .015, .8, q.c); }
+      if (q.t > q.life) q.dead = true;
+    }
+    st.parts = st.parts.filter(q => !q.dead);
+  }
+  // mancha o chão: cada célula atingida ganha sua própria cópia da textura
+  function stainFloor(x, y, rad, a, col) {
+    const lv = st.lv, W = lv.W;
+    for (let cy = Math.floor(y - rad); cy <= Math.floor(y + rad); cy++) for (let cx = Math.floor(x - rad); cx <= Math.floor(x + rad); cx++) {
+      const c = cellAt(cx, cy);
+      if (c !== '.' && !isDoor(c)) continue;
+      const ci = cy * W + cx;
+      let tex = st.fdec[ci];
+      if (!tex) { if (st.fdecN >= 220) continue; tex = FLOORS[lv.fl[ci]].slice(); st.fdec[ci] = tex; st.fdecN++; }
+      const py0 = Math.max(0, Math.floor((y - rad - cy) * T)), py1 = Math.min(TM, Math.ceil((y + rad - cy) * T));
+      const px0 = Math.max(0, Math.floor((x - rad - cx) * T)), px1 = Math.min(TM, Math.ceil((x + rad - cx) * T));
+      for (let py = py0; py <= py1; py++) for (let px = px0; px <= px1; px++) {
+        const d = Math.hypot(cx + (px + .5) / T - x, cy + (py + .5) / T - y) / rad;
+        if (d >= 1) continue;
+        let k = a * (1 - d * d) * (.75 + hash2(px + cx * T, py + cy * T, 5) * .5);
+        if (k <= 0) continue; if (k > 1) k = 1;
+        const i = py * T + px, o = tex[i], r = o & 255, g = (o >> 8) & 255, b = (o >> 16) & 255;
+        tex[i] = rgb(r + (col[0] * .8 - r) * k, g + (col[1] * .8 - g) * k, b + (col[2] * .8 - b) * k);
+      }
+    }
+  }
+
   /* ---------- mapa ---------- */
 
   function buildLevel() {
-    const W = 32, H = 24, m = Array.from({ length: H }, () => Array(W).fill('#')), fl = new Uint8Array(W * H);
+    const W = 32, H = 30, m = Array.from({ length: H }, () => Array(W).fill('#')), fl = new Uint8Array(W * H);
     const room = (x0, y0, x1, y1, wall, floor) => {
       for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
         if (x >= x0 && x <= x1 && y >= y0 && y <= y1) { m[y][x] = '.'; fl[y * W + x] = floor; }
@@ -3262,12 +3568,14 @@ function mountAbismo(data) {
     room(14, 17, 18, 21, '#', 0);  // almoxarifado
     room(16, 5, 18, 7, '#', 0);    // passagem leste
     room(20, 2, 29, 14, '&', 2);   // caverna
-    room(21, 16, 28, 21, '#', 0);  // sala da saída
+    room(20, 16, 30, 27, '&', 2);  // ninho da Rainha, com a saída no fundo
     const open = (x, y, floor) => { m[y][x] = '.'; fl[y * W + x] = floor; };
     for (let x = 8; x <= 10; x++) open(x, 11, 0);
     for (let y = 5; y <= 7; y++) open(19, y, 2);
     m[16][9] = 'D'; m[11][3] = 'D'; m[19][13] = 'D'; m[6][15] = 'R'; m[15][25] = 'U';
-    m[22][24] = 'X'; m[22][25] = 'X';
+    m[28][24] = 'X'; m[28][25] = 'X';
+    // pilares de rocha no ninho, para se esconder dos tiros da Rainha
+    for (const [x, y] of [[23, 19], [27, 19], [23, 24], [27, 24]]) m[y][x] = '&';
     for (const [x, y] of [[5, 4], [5, 8], [9, 4], [9, 8], [12, 4], [12, 8]]) m[y][x] = '$';
     for (const [x, y] of [[20, 2], [21, 2], [29, 2], [29, 3], [23, 5], [23, 6], [26, 9], [22, 11], [27, 12], [20, 14], [28, 14], [29, 14]]) m[y][x] = '&';
     const things = [
@@ -3278,17 +3586,25 @@ function mountAbismo(data) {
       ['S', 16.5, 19.5], ['s', 18.5, 17.5], ['z', 17.5, 21.5], ['h', 14.5, 21.5],
       ['z', 17.5, 6.5], ['s', 18.5, 5.5],
       ['u', 28.5, 13.5], ['m', 25.5, 10.5], ['f', 21.5, 3.5], ['f', 28.5, 4.5], ['z', 22.5, 8.5], ['z', 27.5, 6.5], ['G', 21.5, 13.5], ['H', 29.5, 9.5], ['A', 24.5, 2.5],
-      ['f', 22.5, 17.5], ['z', 27.5, 20.5], ['H', 21.5, 21.5], ['s', 27.5, 17.5]
+      ['B', 25.5, 23.5],
+      ['H', 20.5, 26.5], ['H', 30.5, 17.5], ['A', 30.5, 26.5], ['s', 20.5, 17.5], ['s', 25.5, 27.5], ['a', 21.5, 21.5], ['s', 29.5, 21.5]
     ];
     // lâmpadas do teto (as do depósito de tijolo falham); a luz em si é calculada depois, com sombra
     const ceil = new Uint8Array(W * H);
     for (let i = 0; i < W * H; i++) ceil[i] = fl[i] === 2 ? 2 : 0;
-    const lamps = [[9, 19], [11, 17], [9, 13], [4, 3], [11, 3], [3, 9], [7, 6], [13, 7], [10, 10], [3, 14, 1], [3, 19, 1], [16, 18], [18, 20], [17, 6], [23, 18], [26, 20], [26, 17]];
+    const lamps = [[9, 19], [11, 17], [9, 13], [4, 3], [11, 3], [3, 9], [7, 6], [13, 7], [10, 10], [3, 14, 1], [3, 19, 1], [16, 18], [18, 20], [17, 6], [21, 17], [29, 17], [25, 21], [21, 26], [29, 26], [25, 16]];
     for (const [lx, ly] of lamps) ceil[ly * W + lx] = 1;
-    return { W, H, m, fl, ceil, lamps, things, start: { x: 9.5, y: 19.5, a: -Math.PI / 2 } };
+    return { W, H, m, fl, ceil, lamps, things, arena: { x0: 20, y0: 17, x1: 30, y1: 27 }, start: { x: 9.5, y: 19.5, a: -Math.PI / 2 } };
   }
 
   const isDoor = c => c === 'D' || c === 'R' || c === 'U';
+  function newFoe(type, x, y) {
+    const F = FOES[type], hp = F.hp * DIFF[diff].hp;
+    const e = { type, x, y, hp, maxHp: hp, state: 'idle', cool: Math.random(), t: 0, walk: Math.random() * 4, los: false, losT: Math.random() * .2, attackT: 0, atkDur: 1, painT: 0, dead: false, alerted: false,
+      face: Math.random() * TAU, amp: 0, seed: Math.random() * 6, hitT: 0 };
+    if (F.boss) Object.assign(e, { boss: true, dormant: true, face: -Math.PI / 2, volT: 1.5, spawnT: 6, chargeT: 5 });
+    return e;
+  }
   function newGame() {
     const lv = buildLevel(), D = DIFF[diff];
     const doors = {};
@@ -3300,14 +3616,15 @@ function mountAbismo(data) {
     }
     const foes = [], items = [];
     for (const [c, x, y] of lv.things) {
-      if (FOE_CHAR[c]) { const F = FOES[FOE_CHAR[c]]; foes.push({ type: FOE_CHAR[c], x, y, hp: F.hp * D.hp, state: 'idle', cool: Math.random(), t: 0, walk: Math.random() * 4, los: false, losT: Math.random() * .2, attackT: 0, painT: 0, dead: false, alerted: false }); }
+      if (FOE_CHAR[c]) foes.push(newFoe(FOE_CHAR[c], x, y));
       else if (ITEM_CHARS.includes(c)) items.push({ k: c, x, y, taken: false });
     }
     st = {
       lv, doors, foes, items, shots: [], fx: [],
       p: { x: lv.start.x, y: lv.start.y, a: lv.start.a, hp: 100, armor: 0, bullets: 50, shells: 0, have: [true, false, false], weapon: 0, cool: 0, flashT: 0, kick: 0, bob: 0, switchT: 0, hurtT: 0, pickT: 0, red: false, blue: false, pitch: 0, recoil: 0, sway: 0, step: 0, beat: 1 },
       flow: new Int16Array(lv.W * lv.H), flowT: 0, flowCell: -1,
-      time: 0, kills: 0, got: 0, msg: '', msgT: 0, shake: 0, decals: new Map(), ui: [], ambT: 0
+      time: 0, kills: 0, got: 0, msg: '', msgT: 0, shake: 0, decals: new Map(), ui: [], ambT: 0,
+      parts: [], fdec: new Array(lv.W * lv.H).fill(null), fdecN: 0, boss: foes.find(e => e.boss) || null, bossOn: false, bossDead: false, brood: 0, v: 2
     };
     buildFlow();
     st.lm = buildLightMap();
@@ -3414,9 +3731,13 @@ function mountAbismo(data) {
     cast(p.x, p.y, Math.cos(p.a), Math.sin(p.a));
     if (hit.dist > 1.6) { sfx('empty'); return; }
     const c = hit.c;
-    if (c === 'X') { win(); return; }
+    if (c === 'X') {
+      if (st.boss && !st.boss.dead) { say('O painel está travado pelo ninho. Derrube a Rainha primeiro!'); sfx('denied'); return; }
+      win(); return;
+    }
     if (!isDoor(c)) { sfx('empty'); return; }
     const d = doorOf(hit.mx, hit.my);
+    if (d.lock === 'boss') { say('A porta foi lacrada pelo ninho. Não tem volta!'); sfx('denied'); return; }
     if (d.lock === 'red' && !p.red) { say('Esta porta precisa do cartão vermelho.'); sfx('denied'); return; }
     if (d.lock === 'blue' && !p.blue) { say('Esta porta precisa do cartão azul.'); sfx('denied'); return; }
     if (d.target === 0) { d.target = 1; d.timer = 0; sfx('door'); }
@@ -3489,11 +3810,12 @@ function mountAbismo(data) {
       if (Math.abs(ox * dy - oy * dx) < FOES[e.type].r * 1.15) { bt = t; best = e; }
     }
     if (best) {
+      const hz = best.type === 'crawler' ? .3 : best.type === 'queen' ? .45 + Math.random() * .3 : .5 + (Math.random() - .5) * .2;
+      splash(p.x + dx * (bt - .12), p.y + dy * (bt - .12), hz, dx, dy, 5, BODY[best.type].blood);
+      best.hitT = .12;
       hurtFoe(best, dmg);
-      addFx('blood', p.x + dx * (bt - .15), p.y + dy * (bt - .15));
-      addFx('blood', p.x + dx * (bt - .1) + (Math.random() - .5) * .3, p.y + dy * (bt - .1) + (Math.random() - .5) * .3);
     }
-    else { bulletHole(); addFx('puff', p.x + dx * (bt - .06), p.y + dy * (bt - .06)); }
+    else { bulletHole(); addFx('puff', p.x + dx * (bt - .06), p.y + dy * (bt - .06)); sparks(p.x + dx * (bt - .05), p.y + dy * (bt - .05), .5 + (Math.random() - .5) * .1, 3); }
   }
   // furo de bala na parede: cada face atingida ganha sua própria cópia da textura
   function bulletHole() {
@@ -3585,25 +3907,34 @@ function mountAbismo(data) {
   /* ---------- monstros ---------- */
 
   function wake(e) {
-    if (e.state !== 'idle') return;
+    if (e.state !== 'idle' || e.dormant) return;
     e.state = 'chase'; e.cool = .4 + Math.random() * .6;
-    if (!e.alerted) { e.alerted = true; sfx('growl', e); }
+    if (!e.alerted) { e.alerted = true; sfx(e.boss ? 'roar' : 'growl', e); }
   }
   function hurtFoe(e, dmg) {
     const F = FOES[e.type];
     e.hp -= dmg;
+    if (e.dormant) bossStart();
     wake(e);
-    if (e.hp <= 0) { e.dead = true; e.t = 0; st.kills++; sfx('death', e); return; }
-    if (Math.random() < F.pain) { e.state = 'pain'; e.painT = .25; sfx('pain', e); }
+    if (e.hp <= 0) {
+      e.dead = true; e.t = 0; e.state = 'dead'; st.kills++; sfx(e.boss ? 'bossDeath' : 'death', e);
+      const B = BODY[e.type];
+      splash(e.x, e.y, e.boss ? .6 : .4, st.p.x - e.x, st.p.y - e.y, e.boss ? 40 : 14, B.blood, e.boss ? 1.6 : 1);
+      if (e.boss) bossDown(e);
+      return;
+    }
+    if (e.state !== 'charge' && Math.random() < F.pain) { e.state = 'pain'; e.painT = .25; sfx('pain', e); }
   }
-  function launch(e, dmg) {
-    const p = st.p, dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, sp = 7;
-    st.shots.push({ x: e.x + dx / d * .5, y: e.y + dy / d * .5, vx: dx / d * sp, vy: dy / d * sp, dmg, t: 0 });
-    sfx('fireball', e);
+  // bola de fogo (ou de ácido, da Rainha) na direção do jogador, com um desvio de ângulo
+  function launch(e, dmg, off, kind, z) {
+    const p = st.p, a = Math.atan2(p.y - e.y, p.x - e.x) + (off || 0), sp = kind === 'acid' ? 6 : 7, r = e.boss ? .9 : .5;
+    st.shots.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, t: 0, kind: kind || 'fire' });
+    if (!off || Math.abs(off) < .01) sfx('fireball', e);
   }
   function foeUpdate(e, dt) {
+    if (e.boss) { queenUpdate(e, dt); return; }
     const F = FOES[e.type], p = st.p;
-    if (e.dead) { e.t += dt; return; }
+    if (e.dead) { e.t += dt; settle(e); return; }
     e.cool -= dt;
     const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy);
     e.losT -= dt;
@@ -3623,8 +3954,17 @@ function mountAbismo(data) {
       return;
     }
     if (phase !== 'play') return;
-    if (e.cool <= 0 && dist < F.reach + PR) { e.state = 'attack'; e.attackKind = 'melee'; e.attackT = .28; return; }
-    if (F.ranged && e.los && e.cool <= 0 && dist < 14 && dist > 2.2 && Math.random() < dt * 2) { e.state = 'attack'; e.attackKind = 'ranged'; e.attackT = .45; return; }
+    if (e.cool <= 0 && dist < F.reach + PR) { e.state = 'attack'; e.attackKind = 'melee'; e.attackT = e.atkDur = e.type === 'brute' ? .5 : .32; return; }
+    if (F.ranged && e.los && e.cool <= 0 && dist < 14 && dist > 2.2 && Math.random() < dt * 2) { e.state = 'attack'; e.attackKind = 'ranged'; e.attackT = e.atkDur = .55; return; }
+    chaseStep(e, dt, F, dist, 1);
+  }
+  // corpo caído deixa uma poça que vai crescendo no chão
+  function settle(e) {
+    if (e.pool === undefined) e.pool = 0;
+    if (e.t > .45 && e.pool < 3 && e.t > .45 + e.pool * .35) { e.pool++; stainFloor(e.x, e.y, BODY[e.type].pool * (.5 + e.pool * .2), .55, BODY[e.type].blood); }
+  }
+  function chaseStep(e, dt, F, dist, spMul) {
+    const p = st.p;
     // quem esbarra num colega dormindo acorda ele
     if (!e.los) for (const o of st.foes) if (o !== e && !o.dead && o.state === 'idle' && Math.hypot(o.x - e.x, o.y - e.y) < .95) wake(o);
     let tx = p.x, ty = p.y;
@@ -3651,11 +3991,118 @@ function mountAbismo(data) {
     mx /= ml; my /= ml;
     // travado em alguém: dá um passo de lado por um instante
     if (e.sideT > 0) { e.sideT -= dt; mx += -my * e.side * .9; my += mx * e.side * .9; const l = Math.hypot(mx, my) || 1; mx /= l; my /= l; }
-    const sp = F.speed * dt, ox = e.x, oy = e.y;
+    const sp = F.speed * spMul * dt, ox = e.x, oy = e.y;
     moveActor(e, mx * sp, my * sp, F.r);
     const moved = Math.hypot(e.x - ox, e.y - oy);
     if (moved < sp * .2 && !(e.sideT > 0)) { e.side = Math.random() < .5 ? -1 : 1; e.sideT = .5; }
     e.walk += moved * 3;
+  }
+
+  /* ---------- o chefão ---------- */
+
+  // você entra no ninho: a porta se fecha atrás e a Rainha acorda
+  function bossStart() {
+    const b = st.boss;
+    st.bossOn = true; b.dormant = false;
+    wake(b);
+    const d = st.doors[15 * st.lv.W + 25];
+    if (d) { d.lock = 'boss'; d.target = 0; d.timer = 0; }
+    st.shake = Math.max(st.shake, .4);
+    say('A Rainha do Ninho acordou! Derrube ela para liberar a saída.');
+    sfx('door'); sfx('roar');
+  }
+  function bossDown(e) {
+    st.bossDead = true;
+    const d = st.doors[15 * st.lv.W + 25];
+    if (d) { d.lock = null; d.target = 1; d.timer = 0; }
+    st.shake = Math.max(st.shake, .6);
+    for (let i = 0; i < 6; i++) addFx('boom', e.x + (Math.random() - .5) * 1.4, e.y + (Math.random() - .5) * 1.4);
+    say('A Rainha caiu! O painel de saída está liberado.');
+  }
+  // filhotes saem da barriga da Rainha
+  function spawnBrood(e) {
+    const alive = st.foes.filter(o => o.brood && !o.dead).length;
+    let n = Math.min(2, 4 - alive);
+    for (let i = 0; i < 8 && n > 0 && st.brood < 10; i++) {
+      const a = e.face + Math.PI + (Math.random() - .5) * 2.2, r = 1.2 + Math.random() * .4;
+      const x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r;
+      if (blockedAt(x, y, .32) || actorsNear(x, y, .32, null)) continue;
+      const c = newFoe('crawler', x, y);
+      Object.assign(c, { state: 'chase', alerted: true, brood: true, cool: .8, face: a });
+      st.foes.push(c); st.brood++; n--;
+      splash(x, y, .3, Math.cos(a), Math.sin(a), 8, BODY.queen.blood, .7);
+    }
+    sfx('spawn', e);
+  }
+  function queenUpdate(e, dt) {
+    const F = FOES.queen, p = st.p;
+    if (e.dead) { e.t += dt; settle(e); return; }
+    if (e.dormant) return;
+    e.cool -= dt; e.volT -= dt; e.spawnT -= dt; e.chargeT -= dt;
+    const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy);
+    e.losT -= dt;
+    if (e.losT <= 0) { e.los = clearLine(e, p); e.losT = .12; }
+    const hpK = e.hp / e.maxHp, rage = hpK < .3 ? 2 : hpK < .65 ? 1 : 0;
+    e.growlT = (e.growlT === undefined ? 4 : e.growlT) - dt;
+    if (e.growlT <= 0) { e.growlT = 5 + Math.random() * 5; sfx('roar', e); }
+    if (e.state === 'pain') { e.painT -= dt; if (e.painT <= 0) e.state = 'chase'; return; }
+    if (e.state === 'charge') {
+      e.chargeLeft -= dt;
+      const sp = 6.5 * dt, ox = e.x, oy = e.y;
+      moveActor(e, e.cdx * sp, e.cdy * sp, F.r);
+      const moved = Math.hypot(e.x - ox, e.y - oy);
+      e.walk += moved * 3;
+      if (!e.chargeHit && dist < F.r + PR + .3) { e.chargeHit = true; hurtPlayer(rint([16, 26])); moveActor(p, e.cdx * .7, e.cdy * .7, PR); st.shake = Math.max(st.shake, .3); }
+      if (moved < sp * .3 || e.chargeLeft <= 0) {
+        e.state = 'chase'; e.cool = .7;
+        if (moved < sp * .3) { st.shake = Math.max(st.shake, .3); sfx('slam', e); e.state = 'pain'; e.painT = .8; }
+      }
+      return;
+    }
+    if (e.state === 'attack') {
+      e.attackT -= dt;
+      if (e.attackKind === 'volley' && !e.fired && e.attackT < e.atkDur * .35) {
+        e.fired = true;
+        const n = 3 + rage * 2;
+        for (let i = 0; i < n; i++) launch(e, rint(F.ranged), (i - (n - 1) / 2) * .17, 'acid');
+      }
+      if (e.attackT <= 0) {
+        if (e.attackKind === 'melee') { st.shake = Math.max(st.shake, .25); sfx('slam', e); if (dist < F.reach + PR + .45) hurtPlayer(rint(F.melee)); }
+        else if (e.attackKind === 'spawn') spawnBrood(e);
+        else if (e.attackKind === 'charge') {
+          const l = dist || 1;
+          Object.assign(e, { state: 'charge', chargeLeft: 1, cdx: dx / l, cdy: dy / l, chargeHit: false });
+          sfx('roar', e);
+          return;
+        }
+        e.state = 'chase'; e.cool = F.cool * (1 - rage * .2);
+      }
+      return;
+    }
+    if (phase !== 'play') return;
+    const go = (kind, dur) => { e.state = 'attack'; e.attackKind = kind; e.attackT = e.atkDur = dur; e.fired = false; };
+    const brood = st.foes.filter(o => o.brood && !o.dead).length;
+    if (e.cool <= 0 && dist < F.reach + PR + .15) { go('melee', .6); return; }
+    if (rage && e.spawnT <= 0 && brood < 3) { e.spawnT = 10 - rage * 2; go('spawn', 1); return; }
+    if (rage && e.chargeT <= 0 && e.los && dist > 3 && dist < 10) { e.chargeT = 7 - rage * 1.5; go('charge', .65); return; }
+    if (e.volT <= 0 && e.los && dist > 2) { e.volT = 2.6 - rage * .55; go('volley', .8); return; }
+    chaseStep(e, dt, F, dist, 1 + rage * .25);
+  }
+  // vira o corpo para onde anda ou para o jogador e mede quanto está andando, para a animação
+  function poseUpdate(e, ox, oy, dt) {
+    e.hitT = Math.max(0, (e.hitT || 0) - dt);
+    if (e.dead) return;
+    const mv = Math.hypot(e.x - ox, e.y - oy);
+    e.amp += ((mv > dt * .25 ? 1 : 0) - e.amp) * Math.min(1, dt * 8);
+    let ta = null;
+    if (e.state === 'charge') ta = Math.atan2(e.cdy, e.cdx);
+    else if (e.state === 'attack' || (e.los && e.state !== 'idle')) ta = Math.atan2(st.p.y - e.y, st.p.x - e.x);
+    else if (mv > 1e-4) ta = Math.atan2(e.y - oy, e.x - ox);
+    if (ta === null) return;
+    let d = ta - e.face;
+    d = ((d + Math.PI) % TAU + TAU) % TAU - Math.PI;
+    const rate = (e.boss ? 2.6 : 7) * dt;
+    e.face += Math.max(-rate, Math.min(rate, d));
   }
   function shotsUpdate(dt) {
     const p = st.p;
@@ -3674,7 +4121,7 @@ function mountAbismo(data) {
     newGame();
     phase = 'play';
     keys.clear(); fireKey = fireMouse = fireTouch = false;
-    say('Ache os cartões e chegue ao painel de saída.');
+    say('Ache os cartões, chegue ao ninho e derrube a Rainha.');
     requestLock(); ambience(true); sync();
   }
   function die() { phase = 'dead'; releaseLock(); ambience(false); sfx('dead'); sync(); }
@@ -3704,8 +4151,10 @@ function mountAbismo(data) {
       const pc = Math.floor(st.p.y) * st.lv.W + Math.floor(st.p.x);
       if (st.flowT <= 0 || pc !== st.flowCell) { buildFlow(); st.flowT = .4; }
       updateDoors(dt);
-      for (const e of st.foes) foeUpdate(e, dt);
+      if (st.boss && st.boss.dormant && phase === 'play' && st.p.y > st.lv.arena.y0 - .3 && st.p.x > st.lv.arena.x0 - .5) bossStart();
+      for (const e of st.foes) { const ox = e.x, oy = e.y; foeUpdate(e, dt); poseUpdate(e, ox, oy, dt); }
       shotsUpdate(dt);
+      partsUpdate(dt);
       st.fx = st.fx.filter(f => (f.t += dt) < .3);
       st.msgT -= dt;
       st.ambT -= dt;
@@ -3725,15 +4174,25 @@ function mountAbismo(data) {
     if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
     return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
   }
-  // o ar escurece um pouco o que está longe
-  const falloff = d => Math.max(.35, Math.min(1.1, 1.15 - d * .05));
+  // o ar empoeirado engole a luz com a distância
+  const falloff = d => Math.max(.07, Math.exp(-d * .085) * 1.06);
+  // lanterna presa na arma: um facho oval no meio da tela que perde força com a distância
+  const FLASH = .62, SPOT = new Float32Array(RW * (2 * RH + 1));
+  for (let dy = -RH; dy <= RH; dy++) for (let x = 0; x < RW; x++) {
+    const ax = (x - RW / 2) / (RW * .3), ay = dy / (RH * .42);
+    SPOT[(dy + RH) * RW + x] = Math.exp(-(ax * ax + ay * ay)) * .85 + Math.exp(-(ax * ax + ay * ay) * 5) * .25;
+  }
+  const beam = d => FLASH / (1 + d * d * .035);
+  // cantos mais escuros: pé e topo da parede, como sombra de contato
+  const AOV = new Float32Array(T);
+  for (let i = 0; i < T; i++) { const b = Math.max(0, 1 - (TM - i) / (T * .2)), t = Math.max(0, 1 - i / (T * .12)); AOV[i] = 1 - .42 * b * b - .22 * t * t; }
 
   // mapa de luz 4× mais fino que o mapa: lâmpadas com sombra das paredes, calculado uma vez
   const LR = 4;
   function buildLightMap() {
     const { W, H, fl, lamps } = st.lv, LW = W * LR, LH = H * LR;
     const base = new Float32Array(LW * LH), flick = new Float32Array(LW * LH);
-    for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) base[y * LW + x] = [.3, .26, .36][fl[((y / LR) | 0) * W + ((x / LR) | 0)]];
+    for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) base[y * LW + x] = [.16, .14, .22][fl[((y / LR) | 0) * W + ((x / LR) | 0)]];
     const add = (lx, ly, r, I, target) => {
       for (let y = Math.max(0, Math.floor((ly - r) * LR)); y <= Math.min(LH - 1, Math.ceil((ly + r) * LR)); y++) {
         for (let x = Math.max(0, Math.floor((lx - r) * LR)); x <= Math.min(LW - 1, Math.ceil((lx + r) * LR)); x++) {
@@ -3746,13 +4205,25 @@ function mountAbismo(data) {
         }
       }
     };
-    for (const [lx, ly, fk] of lamps) add(lx + .5, ly + .5, 4.4, 1, fk ? flick : base);
+    for (const [lx, ly, fk] of lamps) add(lx + .5, ly + .5, 5, 1.08, fk ? flick : base);
     for (let i = 0; i < 9; i++) {
       const x = 20.5 + hash2(i, 1, 90) * 9, y = 2.5 + hash2(i, 2, 90) * 12;
       if (cellAt(Math.floor(x), Math.floor(y)) === '.') add(x, y, 2.8, .45, base);
     }
     for (let i = 0; i < base.length; i++) base[i] = Math.min(1.35, base[i]);
-    return { LW, LH, base, flick };
+    // chão e teto escurecem perto das paredes e mais ainda nos cantos
+    const ao = new Float32Array(LW * LH), wallC = (x, y) => { const c = cellAt(x, y); return c !== '.' && !isDoor(c); };
+    for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+      const wx = (x + .5) / LR, wy = (y + .5) / LR, cx = Math.floor(wx), cy = Math.floor(wy), fx = wx - cx, fy = wy - cy;
+      let d = 1;
+      if (wallC(cx - 1, cy)) d = Math.min(d, fx); if (wallC(cx + 1, cy)) d = Math.min(d, 1 - fx);
+      if (wallC(cx, cy - 1)) d = Math.min(d, fy); if (wallC(cx, cy + 1)) d = Math.min(d, 1 - fy);
+      if (wallC(cx - 1, cy - 1)) d = Math.min(d, Math.hypot(fx, fy)); if (wallC(cx + 1, cy - 1)) d = Math.min(d, Math.hypot(1 - fx, fy));
+      if (wallC(cx - 1, cy + 1)) d = Math.min(d, Math.hypot(fx, 1 - fy)); if (wallC(cx + 1, cy + 1)) d = Math.min(d, Math.hypot(1 - fx, 1 - fy));
+      const k = Math.max(0, 1 - d / .55);
+      ao[y * LW + x] = 1 - .5 * k * k;
+    }
+    return { LW, LH, base, flick, ao };
   }
   let lnow = new Float32Array(0), LWn = 1, LHn = 1;
   // luz do momento: lâmpada falhando no depósito, bolas de fogo, explosões e o clarão do tiro
@@ -3766,18 +4237,21 @@ function mountAbismo(data) {
       for (let sy = Math.max(0, Math.floor((y - r) * LR)); sy <= Math.min(LHn - 1, Math.ceil((y + r) * LR)); sy++) {
         for (let sx = Math.max(0, Math.floor((x - r) * LR)); sx <= Math.min(LWn - 1, Math.ceil((x + r) * LR)); sx++) {
           const d = Math.hypot((sx + .5) / LR - x, (sy + .5) / LR - y);
-          if (d < r) lnow[sy * LWn + sx] += I * Math.pow(1 - d / r, 1.3);
+          if (d < r) { const i = sy * LWn + sx; lnow[i] = Math.min(1.7, lnow[i] + I * Math.pow(1 - d / r, 1.3)); }
         }
       }
     };
     for (const s of st.shots) dyn(s.x, s.y, 2.6, .9);
+    // as bolsas de ovos da Rainha iluminam o ninho
+    const b = st.boss;
+    if (b && !b.dead && !b.dormant) dyn(b.x, b.y, 3.4, .3 + Math.sin(now / 420 + b.seed) * .1);
     for (const f of st.fx) if (f.k === 'boom') dyn(f.x, f.y, 3.2, 1.2 * (1 - f.t / .3));
     const p = st.p;
     if (p.flashT > 0) dyn(p.x + Math.cos(p.a) * .5, p.y + Math.sin(p.a) * .5, 6, p.weapon === 1 ? 1.3 : 1);
   }
   const lightAt = (x, y) => {
     const sx = (x * LR) | 0, sy = (y * LR) | 0;
-    return sx < 0 || sy < 0 || sx >= LWn || sy >= LHn ? .3 : lnow[sy * LWn + sx];
+    return sx < 0 || sy < 0 || sx >= LWn || sy >= LHn ? .2 : lnow[sy * LWn + sx];
   };
   function blendCircle(cx, cy, r, gray, a) {
     for (let y = Math.max(0, (cy - r) | 0); y <= Math.min(RH - 1, (cy + r) | 0); y++) {
@@ -3799,7 +4273,9 @@ function mountAbismo(data) {
     // altura dos olhos balança um pouco ao andar; o horizonte sobe e desce com o olhar e o coice
     const camZ = .5 + (p.moving ? Math.sin(p.bob * 2) * .012 : 0);
     const hz = Math.round(RH / 2 + p.pitch + p.recoil);
-    // paredes primeiro, com furos de bala onde houver
+    const lantern = phase !== 'menu';
+    izb.fill(0);
+    // paredes primeiro, com furos de bala onde houver, sombra nos cantos e a luz da lanterna
     for (let x = 0; x < RW; x++) {
       const cam = 2 * x / RW - 1, rdx = dirX + plX * cam, rdy = dirY + plY * cam;
       cast(p.x, p.y, rdx, rdy);
@@ -3808,46 +4284,63 @@ function mountAbismo(data) {
       const tex = (!door && st.decals.size && st.decals.get((hit.my * W + hit.mx) * 4 + hit.face)) || TX[hit.c] || TX['#'];
       const tx = Math.min(TM, (hit.tx * T) | 0);
       const f = lightAt(p.x + rdx * (d - .03), p.y + rdy * (d - .03)) * falloff(d) * (hit.side ? .82 : 1);
+      const fb = lantern ? beam(d) * (hit.side ? .85 : 1) : 0;
       const top = hz - (1 - camZ) * lh, bot = hz + camZ * lh;
       const ys = Math.max(0, top | 0), ye = Math.min(RH - 1, bot | 0);
-      const step = T / lh;
+      const step = T / lh, iz = 1 / d;
       let tp = (ys - top) * step;
-      for (let y = ys; y <= ye; y++) { buf[y * RW + x] = shade(tex[((tp | 0) & TM) * T + tx], f); tp += step; }
+      for (let y = ys; y <= ye; y++) {
+        const ty = (tp | 0) & TM, i = y * RW + x;
+        buf[i] = shade(tex[ty * T + tx], f * AOV[ty] + SPOT[(y - hz + RH) * RW + x] * fb);
+        izb[i] = iz; tp += step;
+      }
       zbuf[x] = d; wtop[x] = ys; wbot[x] = ye;
     }
-    // chão abaixo do horizonte e teto acima, só onde nenhuma parede cobre
+    // chão abaixo do horizonte e teto acima, só onde nenhuma parede cobre; o chão guarda as manchas de sangue
     const r0x = dirX - plX, r0y = dirY - plY, r1x = dirX + plX, r1y = dirY + plY;
+    const ao = st.lm.ao, fdec = st.fdec;
     const plane = (y, rowDist, floor) => {
       const df = falloff(rowDist), stx = rowDist * (r1x - r0x) / RW, sty = rowDist * (r1y - r0y) / RW;
+      const fb = lantern ? beam(rowDist) : 0, srow = (y - hz + RH) * RW;
       let fx = p.x + rowDist * r0x, fy = p.y + rowDist * r0y;
       const row = y * RW;
       for (let x = 0; x < RW; x++, fx += stx, fy += sty) {
         if (floor ? y <= wbot[x] : y >= wtop[x]) continue;
         const cx = Math.floor(fx), cy = Math.floor(fy);
         const t = (((fy - cy) * T) & TM) * T + (((fx - cx) * T) & TM);
-        const cell = cx >= 0 && cy >= 0 && cx < W && cy < H ? cy * W + cx : 0;
-        buf[row + x] = shade((floor ? FLOORS[lv.fl[cell]] : CEILS[lv.ceil[cell]])[t], lightAt(fx, fy) * df);
+        const inside = cx >= 0 && cy >= 0 && cx < W && cy < H, cell = inside ? cy * W + cx : 0;
+        const lx = (fx * LR) | 0, ly = (fy * LR) | 0, li = ly * LWn + lx;
+        const L = inside && lx >= 0 && ly >= 0 && lx < LWn && ly < LHn ? lnow[li] * ao[li] : .2;
+        const tex = floor ? (fdec[cell] || FLOORS[lv.fl[cell]]) : CEILS[lv.ceil[cell]];
+        buf[row + x] = shade(tex[t], L * df + SPOT[srow + x] * fb);
       }
     };
     for (let y = Math.max(0, hz + 1); y < RH; y++) plane(y, camZ * RH / (y - hz), true);
     for (let y = Math.min(RH - 1, hz - 1); y >= 0; y--) plane(y, (1 - camZ) * RH / (hz - y), false);
-    // sprites do mais longe para o mais perto
-    const list = [];
+
+    // daqui em diante tudo usa a profundidade por pixel
+    Object.assign(CAM, { x: p.x, y: p.y, z: camZ, dx: dirX, dy: dirY, px: plX, py: plY, inv: 1 / (plX * dirY - dirX * plY), hz });
+    const near = [];
     for (const e of st.foes) {
-      const S = SPR[e.type];
-      let tex;
-      if (e.dead) tex = e.t < .25 ? S.die[0] : S.die[1];
-      else if (e.state === 'pain') tex = S.pain;
-      else if (e.state === 'attack') tex = S.attack;
-      else tex = S.walk[(e.walk | 0) & 1];
-      list.push({ x: e.x, y: e.y, tex, scale: FOES[e.type].scale, mid: false });
+      if (e.dormant && Math.hypot(e.x - p.x, e.y - p.y) > 20) continue;
+      const d = project(e.x, e.y, .4);
+      if (!d || d > 30 || PJ.x < -RW * 1.2 || PJ.x > RW * 2.2) continue;
+      near.push(e);
     }
+    for (const e of near) if (!e.dead) drawShadow(e.x, e.y, BODY[e.type].shadow, .55);
+    for (const e of near) {
+      const d = project(e.x, e.y, .45);
+      let L = lightAt(e.x, e.y) * falloff(d);
+      if (lantern) { const sy = Math.max(-RH, Math.min(RH, Math.round(PJ.y - hz))), sx = Math.max(0, Math.min(RW - 1, PJ.x | 0)); L += SPOT[(sy + RH) * RW + sx] * beam(d) * .9; }
+      // luz forte demais é amaciada, para o bicho não estourar de branco na lanterna
+      drawFoe(e, now, L / (1 + L * .45) * 1.3);
+    }
+    // coisas planas (itens, bolas de fogo, fumaça), sempre de frente para você
+    const list = [];
     for (const it of st.items) if (!it.taken) list.push({ x: it.x, y: it.y, tex: SPR.items[it.k], scale: .5, mid: false, bob: true });
-    for (const s of st.shots) list.push({ x: s.x, y: s.y, tex: SPR.fire[(now / 80 | 0) & 1], scale: .45, mid: true });
-    for (const f of st.fx) list.push({ x: f.x, y: f.y, tex: SPR[f.k][f.t < .15 ? 0 : 1], scale: f.k === 'boom' ? .7 : .35, mid: true });
-    for (const s of list) s.d = (s.x - p.x) ** 2 + (s.y - p.y) ** 2;
-    list.sort((a, b) => b.d - a.d);
-    const inv = 1 / (plX * dirY - dirX * plY);
+    for (const s of st.shots) list.push({ x: s.x, y: s.y, tex: SPR[s.kind === 'acid' ? 'acid' : 'fire'][(now / 80 | 0) & 1], scale: s.kind === 'acid' ? .4 : .45, mid: true });
+    for (const f of st.fx) if (SPR[f.k]) list.push({ x: f.x, y: f.y, tex: SPR[f.k][f.t < .15 ? 0 : 1], scale: f.k === 'boom' ? .7 : .35, mid: true });
+    const inv = CAM.inv;
     for (const s of list) {
       const sx = s.x - p.x, sy = s.y - p.y;
       const ty = inv * (-plY * sx + plX * sy);
@@ -3855,8 +4348,9 @@ function mountAbismo(data) {
       const tx = inv * (dirY * sx - dirX * sy);
       const unit = RH / ty, size = unit * s.scale, scx = (RW / 2) * (1 + tx / ty);
       const bottom = s.mid ? hz + (camZ - .5) * unit + size / 2 : hz + camZ * unit - (s.bob ? Math.sin(now / 300 + s.x) * unit * .03 : 0);
-      const top = bottom - size, left = scx - size / 2;
-      const f = lightAt(s.x, s.y) * falloff(ty);
+      const top = bottom - size, left = scx - size / 2, iz = 1 / ty;
+      let f = lightAt(s.x, s.y) * falloff(ty);
+      if (lantern) f += beam(ty) * SPOT[Math.max(0, Math.min(2 * RH, Math.round(bottom - size / 2 - hz + RH))) * RW + Math.max(0, Math.min(RW - 1, scx | 0))];
       const x0 = Math.max(0, Math.floor(left)), x1 = Math.min(RW - 1, Math.floor(left + size));
       const y0 = Math.max(0, Math.floor(top)), y1 = Math.min(RH - 1, Math.floor(bottom));
       for (let x = x0; x <= x1; x++) {
@@ -3866,9 +4360,24 @@ function mountAbismo(data) {
         for (let y = y0; y <= y1; y++) {
           const v = ((y - top) * SS / size) | 0;
           if (v < 0 || v >= SS) continue;
-          const c = s.tex[v * SS + u];
-          if (c) buf[y * RW + x] = shade(c, f);
+          const c = s.tex[v * SS + u], i = y * RW + x;
+          if (c && iz > izb[i]) { buf[i] = shade(c, f); izb[i] = iz; }
         }
+      }
+    }
+    // gotas de sangue e faíscas voando
+    for (const q of st.parts) {
+      const d = project(q.x, q.y, q.z);
+      if (!d) continue;
+      const sz = Math.max(1, Math.min(6, q.sz * RH / d)) | 0, iz = 1 / d;
+      const px = (PJ.x - sz / 2) | 0, py = (PJ.y - sz / 2) | 0;
+      const spark = q.k === 'spark', f = spark ? 1 : lightAt(q.x, q.y) * falloff(d) + (lantern ? beam(d) * .6 : 0);
+      const c = spark ? rgb(q.c[0], q.c[1], q.c[2]) : rgb(q.c[0] * f * 1.3, q.c[1] * f * 1.3, q.c[2] * f * 1.3);
+      for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) {
+        const xx = px + i, yy = py + j;
+        if (xx < 0 || yy < 0 || xx >= RW || yy >= RH) continue;
+        const k = yy * RW + xx;
+        if (iz > izb[k]) buf[k] = c;
       }
     }
     // arma na mão, iluminada pela luz de onde você está, com fumaça e cápsulas
@@ -3878,15 +4387,17 @@ function mountAbismo(data) {
       const img2 = set[Math.min(set.length - 1, wf)];
       const bx = p.moving ? Math.sin(p.bob) * 9 : 0, by = p.moving ? Math.abs(Math.cos(p.bob)) * 7 : 0;
       const ox = (RW / 2 - WW / 2 + bx - p.sway) | 0, oy = (RH - WH + 4 + by + p.kick * 10 + Math.sin(Math.min(1, p.switchT / .3) * Math.PI) * 110) | 0;
-      const lf = .3 + Math.min(1.2, lightAt(p.x, p.y)) * .75;
+      const lf = .36 + Math.min(1.2, lightAt(p.x, p.y)) * .75 + (p.flashT > 0 ? .5 : 0);
       for (let j = 0; j < WH; j++) {
         const y = oy + j;
         if (y < 0 || y >= RH) continue;
+        // a parte de cima da arma pega mais luz da lanterna
+        const lj = lf * (1.08 - j / WH * .3);
         for (let i = 0; i < WW; i++) {
           const c = img2[j * WW + i];
           if (!c) continue;
           const x = ox + i;
-          if (x >= 0 && x < RW) buf[y * RW + x] = shade(c, lf);
+          if (x >= 0 && x < RW) buf[y * RW + x] = shade(c, lj);
         }
       }
       for (const q of st.ui) {
@@ -3904,13 +4415,82 @@ function mountAbismo(data) {
       for (const [cx, cy] of [[mx - 4, my], [mx - 3, my], [mx + 3, my], [mx + 4, my], [mx, my - 4], [mx, my - 3], [mx, my + 3], [mx, my + 4]]) buf[cy * RW + cx] = ch;
     }
     lctx.putImageData(img, 0, 0);
+    bloom();
     ctx.imageSmoothingEnabled = false;
     // tremida no tiro de escopeta e quando você apanha
     const shk = st.shake > 0 ? Math.min(1, st.shake * 6) * cv.width * .012 : 0;
-    ctx.drawImage(low, (Math.random() - .5) * shk - shk / 2, (Math.random() - .5) * shk - shk / 2, cv.width + shk, cv.height + shk);
+    const ox = (Math.random() - .5) * shk - shk / 2, oy = (Math.random() - .5) * shk - shk / 2;
+    ctx.drawImage(low, ox, oy, cv.width + shk, cv.height + shk);
+    // brilho em volta do que é muito claro: lâmpadas, lava, olhos, clarão do tiro
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = .85;
+    ctx.drawImage(glowCv, ox, oy, cv.width + shk, cv.height + shk);
+    // granulado de filme, mexendo a cada quadro
+    if (grainPat) {
+      ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .09; ctx.fillStyle = grainPat;
+      const gx = (Math.random() * 64) | 0, gy = (Math.random() * 64) | 0;
+      ctx.translate(-gx, -gy); ctx.fillRect(0, 0, cv.width + gx, cv.height + gy);
+    }
+    ctx.restore();
     if (vig.width) ctx.drawImage(vig, 0, 0);
     if (p.hurtT > 0 || phase === 'dead') { ctx.fillStyle = 'rgba(200,0,0,' + (phase === 'dead' ? .45 : p.hurtT * .6) + ')'; ctx.fillRect(0, 0, cv.width, cv.height); }
     if (p.pickT > 0) { ctx.fillStyle = 'rgba(255,220,120,' + p.pickT * .6 + ')'; ctx.fillRect(0, 0, cv.width, cv.height); }
+    bossBar();
+  }
+  // barra de vida da Rainha no alto da tela durante a luta
+  function bossBar() {
+    const b = st.boss;
+    if (!b || !st.bossOn || (b.dead && b.t > 2.5)) return;
+    const w = cv.width * .56, h = Math.max(6, cv.height * .022), x = (cv.width - w) / 2, y = cv.height * .14;
+    const k = Math.max(0, b.hp / b.maxHp);
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    ctx.fillStyle = 'rgb(60,10,10)'; ctx.fillRect(x, y, w, h);
+    const gr = ctx.createLinearGradient(0, y, 0, y + h);
+    gr.addColorStop(0, 'rgb(255,90,60)'); gr.addColorStop(1, 'rgb(150,16,16)');
+    ctx.fillStyle = gr; ctx.fillRect(x, y, w * k, h);
+    ctx.font = '700 ' + Math.round(h * 1.15) + 'px Teko, "Big Shoulders Display", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = 'rgb(255,220,200)';
+    ctx.fillText('RAINHA DO NINHO', cv.width / 2, y - 5);
+  }
+  // brilho: junta o que passa de muito claro numa imagem 4× menor, borra e soma por cima
+  const GW = RW / 4, GH = RH / 4, glowCv = document.createElement('canvas');
+  glowCv.width = GW; glowCv.height = GH;
+  const gctx = glowCv.getContext('2d'), gimg = gctx.createImageData(GW, GH), gacc = new Float32Array(GW * GH * 3), gtmp = new Float32Array(GW * GH * 3);
+  function bloom() {
+    gacc.fill(0);
+    for (let y = 0; y < RH; y++) {
+      const gr = (y >> 2) * GW;
+      for (let x = 0; x < RW; x++) {
+        const c = buf[y * RW + x], r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255, m = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        if (m < 175) continue;
+        const k = (m - 175) / 80 / 16, o = (gr + (x >> 2)) * 3;
+        gacc[o] += r * k; gacc[o + 1] += g * k; gacc[o + 2] += b * k;
+      }
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) for (let ch = 0; ch < 3; ch++) {
+        let s = 0;
+        for (let k = -2; k <= 2; k++) { const xx = x + k; if (xx >= 0 && xx < GW) s += gacc[(y * GW + xx) * 3 + ch]; }
+        gtmp[(y * GW + x) * 3 + ch] = s / 5;
+      }
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) for (let ch = 0; ch < 3; ch++) {
+        let s = 0;
+        for (let k = -2; k <= 2; k++) { const yy = y + k; if (yy >= 0 && yy < GH) s += gtmp[(yy * GW + x) * 3 + ch]; }
+        gacc[(y * GW + x) * 3 + ch] = s / 5;
+      }
+    }
+    const d = gimg.data;
+    for (let i = 0, j = 0; i < GW * GH; i++, j += 4) { d[j] = gacc[i * 3] * 1.8; d[j + 1] = gacc[i * 3 + 1] * 1.8; d[j + 2] = gacc[i * 3 + 2] * 1.8; d[j + 3] = 255; }
+    gctx.putImageData(gimg, 0, 0);
+  }
+  // granulado: um ladrilho de ruído repetido pela tela
+  let grainPat = null;
+  {
+    const gc = document.createElement('canvas'); gc.width = gc.height = 128;
+    const g2 = gc.getContext('2d'), gi = g2.createImageData(128, 128);
+    for (let i = 0; i < 128 * 128; i++) { const v = 128 + (Math.random() - .5) * 200; gi.data[i * 4] = gi.data[i * 4 + 1] = gi.data[i * 4 + 2] = v; gi.data[i * 4 + 3] = 255; }
+    g2.putImageData(gi, 0, 0);
+    try { grainPat = ctx.createPattern(gc, 'repeat') || null; } catch (e) { grainPat = null; }
   }
 
   function layout() {
@@ -3953,7 +4533,7 @@ function mountAbismo(data) {
   // fundo: zumbido de máquinas nas salas e ronco grave na caverna
   function ambience(on) {
     if (!on) {
-      if (amb && actx) { amb.hum.gain.setTargetAtTime(0, actx.currentTime, .3); amb.cave.gain.setTargetAtTime(0, actx.currentTime, .3); }
+      if (amb && actx) for (const g of [amb.hum, amb.cave, amb.boss]) g.gain.setTargetAtTime(0, actx.currentTime, .3);
       return;
     }
     const a = audio();
@@ -3969,7 +4549,13 @@ function mountAbismo(data) {
       const ns = a.createBufferSource(), lp2 = a.createBiquadFilter();
       ns.buffer = noiseBuf; ns.loop = true; lp2.type = 'lowpass'; lp2.frequency.value = 110;
       ns.connect(lp2).connect(cave); ns.start();
-      amb = { hum, cave };
+      // tambor grave e pulsante durante a luta com a Rainha
+      const boss = a.createGain(), bl = a.createBiquadFilter(), lfo = a.createOscillator(), lg = a.createGain(), pulse = a.createGain();
+      boss.gain.value = 0; boss.connect(master); bl.type = 'lowpass'; bl.frequency.value = 260; pulse.gain.value = .5;
+      lfo.frequency.value = 2.2; lg.gain.value = .5; lfo.connect(lg).connect(pulse.gain); lfo.start();
+      for (const f of [41.2, 61.7, 82.6]) { const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(bl); o.start(); }
+      bl.connect(pulse).connect(boss);
+      amb = { hum, cave, boss };
     } catch (e) {}
   }
   function ambienceUpdate() {
@@ -3977,6 +4563,7 @@ function mountAbismo(data) {
     const cave = st.lv.fl[Math.floor(st.p.y) * st.lv.W + Math.floor(st.p.x)] === 2;
     amb.hum.gain.setTargetAtTime(cave ? .012 : .045, actx.currentTime, .6);
     amb.cave.gain.setTargetAtTime(cave ? .25 : 0, actx.currentTime, .6);
+    amb.boss.gain.setTargetAtTime(st.bossOn && !st.bossDead ? .09 : 0, actx.currentTime, st.bossDead ? 2 : .4);
   }
   function sfx(kind, src) {
     if (!audio()) return;
@@ -4018,6 +4605,10 @@ function mountAbismo(data) {
         case 'step': noise(.07, 'bandpass', 900, .07); tone(.05, 'sine', 90, 60, .05); break;
         case 'stepRock': noise(.09, 'lowpass', 380, .1); break;
         case 'heart': tone(.09, 'sine', 70, 50, .35); tone(.11, 'sine', 64, 46, .3, .16); break;
+        case 'roar': tone(1.1, 'sawtooth', 90, 38, .2); tone(.9, 'square', 63, 30, .08, .05); noise(1, 'lowpass', 600, .22, 90); break;
+        case 'slam': noise(.5, 'lowpass', 400, .6, 60); tone(.35, 'sine', 70, 28, .6); break;
+        case 'spawn': noise(.5, 'bandpass', 700, .25, 200); tone(.3, 'sawtooth', 240, 120, .06); break;
+        case 'bossDeath': tone(2.2, 'sawtooth', 140, 20, .22); noise(2, 'lowpass', 900, .35, 60); tone(1.6, 'square', 55, 25, .1, .3); break;
         case 'exit': tone(.12, 'square', 523, 523, .07); tone(.12, 'square', 784, 784, .07, .13); tone(.3, 'square', 1046, 1046, .07, .26); break;
       }
     } catch (e) {}
@@ -4059,7 +4650,7 @@ function mountAbismo(data) {
       const snd = [[true, 'Ligado'], [false, 'Desligado']].map(([v, l]) => '<button type="button" data-act="sound" data-val="' + v + '" data-fk="sound-' + v + '" aria-pressed="' + (v === sound) + '">' + l + '</button>').join('');
       const best = store.get('abismo.best.' + diff, 0);
       html = '<div class="card"><h2 class="title">Abismo</h2>' +
-        '<p>A estação Ceres-4 foi tomada por criaturas. Ache o cartão vermelho e o azul, abra caminho e puxe a alavanca do painel de saída.</p>' +
+        '<p>A estação Ceres-4 foi tomada por criaturas. Ache o cartão vermelho e o azul, abra caminho até o ninho, derrube a Rainha e puxe a alavanca do painel de saída.</p>' +
         (touch ? '<p class="small">Arraste à esquerda para andar, à direita para virar, e use os botões Atirar, Usar e Arma.</p>' :
           '<dl class="keys"><dt>Mouse</dt><dd>clique na tela para mirar; clique atira</dd><dt>WASD</dt><dd>anda e desvia de lado (setas também viram)</dd>' +
           '<dt>E ou Espaço</dt><dd>abre portas e puxa a alavanca</dd><dt>1 2 3</dt><dd>pistola, escopeta, metralhadora</dd><dt>Shift · Esc</dt><dd>corre · pausa</dd></dl>') +
@@ -4073,7 +4664,7 @@ function mountAbismo(data) {
       const won = phase === 'won';
       html = '<div class="card"><h2>' + (won ? 'Saída alcançada!' : 'Você morreu') + '</h2>' +
         '<div class="tally"><div><b>' + fmt(st.time) + '</b><span>Tempo</span></div><div><b>' + st.kills + '/' + st.foes.length + '</b><span>Inimigos</span></div><div><b>' + st.got + '/' + st.items.length + '</b><span>Itens</span></div></div>' +
-        (won ? (st.record ? '<p>Novo recorde no ' + DIFF[diff].name + '!</p>' : '<p class="small">Melhor tempo no ' + DIFF[diff].name + ': ' + fmt(st.best) + '</p>') : '<p class="small">Dica: guarde a escopeta para os Brutamontes da caverna.</p>') +
+        (won ? (st.record ? '<p>Novo recorde no ' + DIFF[diff].name + '!</p>' : '<p class="small">Melhor tempo no ' + DIFF[diff].name + ': ' + fmt(st.best) + '</p>') : (st.bossOn ? '<p class="small">Dica: se esconda atrás dos pilares quando a Rainha cuspir ácido, e corra de lado quando ela vier de carga.</p>' : '<p class="small">Dica: guarde a escopeta para os Brutamontes da caverna e a Rainha do ninho.</p>')) +
         '<div class="btns">' + btn('restart', won ? 'Jogar de novo' : 'Tentar de novo', 'primary') + btn('menu', 'Menu') + '</div></div>';
     }
     overlay.hidden = !html;
@@ -4180,7 +4771,7 @@ function mountAbismo(data) {
 
   function boot(data) {
     newGame();
-    if (data && data.st && data.st.p && data.st.lv && data.st.lv.lamps && data.st.lm && data.phase) {
+    if (data && data.st && data.st.v === 2 && data.st.p && data.st.lv && data.st.lv.lamps && data.st.lm && data.phase) {
       st = data.st;
       if (!(st.decals instanceof Map)) st.decals = new Map();
       st.ui = st.ui || [];
