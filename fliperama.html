@@ -7771,7 +7771,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 const FONT='"Lilita One",Nunito,sans-serif';
 
   // recordes guardados no navegador (o menu do fliperama lê estas chaves)
-  const KEYS = { gulosa: 'gulosa.best' };
+  const KEYS = { gulosa: 'gulosa.best', gulosaF: 'gulosa.best.facil', gulosaD: 'gulosa.best.dificil', nivel: 'gulosa.nivel' };
   const num = k => { try { return parseInt(localStorage.getItem(k) || '0', 10) || 0; } catch (e) { return 0; } };
   const save = {};
   for (const k in KEYS) save[k] = num(KEYS[k]);
@@ -7824,18 +7824,33 @@ function overlay(c,s,G){
 
 /* ---------------- BOLINHA GULOSA ---------------- */
 const ARENA=850,PAL=['#ff5a4e','#3ec6ff','#7be36a','#ff9f1c','#b98cff','#ff7fc4','#2dd4bf','#8fd14f'];
+// dificuldade: parte das bolinhas que nascem maiores, quanto as bravas perseguem e correm, quanto as pequenas fogem,
+// segundos de proteção no começo e quanto uma brava precisa cobrir você para engolir
+const NIVEIS=[
+ {n:'Fácil',key:'gulosaF',big:.12,ch:160,cw:.45,bs:85,ss:75,fl:160,fw:.4,grace:3,deep:.75},
+ {n:'Normal',key:'gulosa',big:.18,ch:220,cw:.7,bs:105,ss:90,fl:160,fw:.6,grace:2,deep:.6},
+ {n:'Difícil',key:'gulosaD',big:.34,ch:360,cw:1.4,bs:165,ss:120,fl:260,fw:1.2,grace:0,deep:.3}];
+const nivel=()=>NIVEIS[(save.nivel||2)-1]||NIVEIS[1];
 const Gulosa={key:'gulosa',title:['BOLINHA','GULOSA'],tc:['#fff','#ff7fc4'],unit:'de tamanho',cta:'Toque e arraste',
  init(auto){const s={p:{x:0,y:0,r:18,dr:18,vx:0,vy:0},dir:{x:0,y:0,m:0},b:[],parts:[],pops:[],zoom:1.15,score:0,look:{x:1,y:0}};
   for(let i=0;i<78;i++)Gulosa.spawn(s,false);s.score=Gulosa.mass(s);return s},
  mass:s=>Math.round(s.p.r*s.p.r/10),
- spawn(s,far,o){const p=s.p,big=R()<.34,r=p.r*(big?1.15+R()*1.1:.3+R()*.55);let x,y,t=0;
+ spawn(s,far,o){const p=s.p,big=R()<nivel().big,r=p.r*(big?1.15+R()*1.1:.3+R()*.55);let x,y,t=0;
   do{x=(R()*2-1)*ARENA;y=(R()*2-1)*ARENA;t++}while(Math.hypot(x-p.x,y-p.y)<(far?420/s.zoom:140+r)&&t<40);
   const b=o||{};Object.assign(b,{x,y,r,a:R()*TAU,c:PAL[(R()*PAL.length)|0],ph:R()*TAU,born:0});if(!o)s.b.push(b);return b},
  down(s,x,y){Gulosa.move(s,x,y,true)},
+ setNivel(i){i=clamp(i,0,2);if((save.nivel||2)-1===i)return;save.nivel=i+1;persist();Gulosa.key=NIVEIS[i].key;beep(880,.08)},
+ menuTap(s,x,y){if(y<456||y>516)return false;const i=Math.floor((x-15)/110);if(i<0||i>2)return false;Gulosa.setNivel(i);return true},
+ menuKey(s,code){const d={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1}[code];if(!d)return false;Gulosa.setNivel((save.nivel||2)-1+d);return true},
+ menuExtra(c,s){const cur=(save.nivel||2)-1;c.beginPath();c.roundRect(8,414,W-16,106,26);c.fillStyle='rgba(42,26,14,.55)';c.fill();txt(c,'Dificuldade',W/2,438,18,'#fff');
+  NIVEIS.forEach((n,i)=>{const x=70+i*110,y=486,sel=i===cur;
+   c.beginPath();c.roundRect(x-50,y-24,100,48,24);c.fillStyle=sel?'#ff7fc4':'#fff7e2cc';c.fill();
+   if(sel){c.lineWidth=4;c.strokeStyle='#2a1a0e';c.stroke()}
+   txt(c,n.n,x,y+1,20,sel?'#fff':'#2a1a0e',{stroke:sel?'#2a1a0e':false})})},
  move(s,x,y,held){if(!held)return;const dx=x-W/2,dy=y-H/2,l=Math.hypot(dx,dy)||1;s.dir={x:dx/l,y:dy/l,m:Math.min(1,l/70)}},
  up(s){s.dir.m=0},downOnStart:1,
  keyDir(s,dx,dy){const l=Math.hypot(dx,dy)||1;s.dir={x:dx/l,y:dy/l,m:dx||dy?1:0}},
- step(s,dt){const p=s.p;
+ step(s,dt){const p=s.p,D=nivel();Gulosa.key=D.key;
   if(s.auto&&!s.dead){let tx=0,ty=0,best=1e9;
    for(const b of s.b){const d=Math.hypot(b.x-p.x,b.y-p.y);
     if(b.r>p.r*1.05&&d<b.r+p.r+160){tx-=(b.x-p.x)/d*3;ty-=(b.y-p.y)/d*3}
@@ -7848,18 +7863,18 @@ const Gulosa={key:'gulosa',title:['BOLINHA','GULOSA'],tc:['#fff','#ff7fc4'],unit
   p.dr=lerp(p.dr,p.r,Math.min(1,dt*8));
   for(const b of s.b){b.born+=dt;const dx=p.x-b.x,dy=p.y-b.y,d=Math.hypot(dx,dy)||1;
    let ax=Math.cos(b.a),ay=Math.sin(b.a);b.a+=(R()-.5)*dt*3;
-   if(!s.dead&&b.r>p.r*1.1&&d<360){ax+=dx/d*1.4;ay+=dy/d*1.4}
-   else if(!s.dead&&b.r<p.r*.9&&d<260){ax-=dx/d*1.2;ay-=dy/d*1.2}
-   const l=Math.hypot(ax,ay)||1,sp=(b.r>p.r?165:120)*Math.pow(18/b.r,.3);
+   if(!s.dead&&b.r>p.r*1.1&&d<D.ch){ax+=dx/d*D.cw;ay+=dy/d*D.cw}
+   else if(!s.dead&&b.r<p.r*.9&&d<D.fl){ax-=dx/d*D.fw;ay-=dy/d*D.fw}
+   const l=Math.hypot(ax,ay)||1,sp=(b.r>p.r?D.bs:D.ss)*Math.pow(18/b.r,.3);
    b.x+=ax/l*sp*dt;b.y+=ay/l*sp*dt;
    if(Math.abs(b.x)>ARENA-b.r){b.x=Math.sign(b.x)*(ARENA-b.r);b.a=Math.PI-b.a}
    if(Math.abs(b.y)>ARENA-b.r){b.y=Math.sign(b.y)*(ARENA-b.r);b.a=-b.a}
    if(s.dead)continue;
-   if(b.r<p.r*.9&&d<p.r-b.r*.2){p.r=Math.sqrt(p.r*p.r+b.r*b.r*.8);s.score=Gulosa.mass(s);
+   if(b.r<p.r*.9&&d<p.r){p.r=Math.sqrt(p.r*p.r+b.r*b.r*.8);s.score=Gulosa.mass(s);
     for(let i=0;i<12;i++){const a=R()*TAU,v=80+R()*180;s.parts.push({x:b.x,y:b.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.5+R()*.3,r:b.r*.18+2,c:b.c})}
     s.pops.push({x:b.x,y:b.y,t:0,txt:'+'+Math.max(1,Math.round(b.r*b.r/10))});beep(500+Math.min(600,p.r*4)+R()*80,.07,'sine',.06);
     if(s.tg===b)s.tg=null;Gulosa.spawn(s,true,b)}
-   else if(b.r>p.r*1.1&&d<b.r-p.r*.3){b.r=Math.sqrt(b.r*b.r+p.r*p.r);s.eater=b;die(s,Gulosa,'Engolido!')}}
+   else if(s.t>=D.grace&&b.r>p.r*1.1&&d<b.r-p.r*D.deep){b.r=Math.sqrt(b.r*b.r+p.r*p.r);s.eater=b;die(s,Gulosa,'Engolido!')}}
   const zt=1.15*Math.pow(22/(p.r+4),.75);s.zoom=lerp(s.zoom,zt,Math.min(1,dt*2));
   for(const q of s.parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=.92;q.vy*=.92;q.l-=dt}s.parts=s.parts.filter(q=>q.l>0);
   s.pops=s.pops.filter(q=>(q.t+=dt)<.7)},
@@ -7900,6 +7915,7 @@ const Gulosa={key:'gulosa',title:['BOLINHA','GULOSA'],tc:['#fff','#ff7fc4'],unit
   Gulosa.blob(c,{ph:0},p.dr,s.t,s.look.x,s.look.y,'',s.auto&&s.mode==='menu'?'#ffd23f':'#ffd23f');c.restore()}};
 
 
+Gulosa.key=nivel().key;
   const G = Gulosa;
   const game = { s: null };
   function start(auto, mode) { game.s = G.init(auto); game.s.auto = auto; game.s.mode = mode || (auto ? 'menu' : 'play'); game.s.t = 0; game.s.dead = false; game.s.score = game.s.score || 0; }
@@ -7925,6 +7941,7 @@ const Gulosa={key:'gulosa',title:['BOLINHA','GULOSA'],tc:['#fff','#ff7fc4'],unit
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target && e.target.closest && e.target.closest('button, a, input, select, textarea')) return;
     const tap = e.code === 'Space' || e.code === 'Enter' || (!G.keyDir && (e.code === 'ArrowUp' || e.code === 'KeyW'));
+    if (game.s.mode === 'menu' && G.menuKey && G.menuKey(game.s, e.code)) { e.preventDefault(); return; }
     if (G.keyDir && DIRS[e.code]) { e.preventDefault(); if (game.s.mode !== 'play' || game.s.dead) { if (!e.repeat) press(W / 2, H / 2); } held.add(e.code); steer(); return; }
     if (tap) { e.preventDefault(); if (!e.repeat) press(W / 2, H / 2); }
   });
@@ -9218,7 +9235,7 @@ const GAME_LIST = [
     rec: () => ['Recorde', readNum('sapo.best') + ' fileiras'] },
   { id: 'bolinha-gulosa', name: 'Bolinha Gulosa', mount: mountBolinhaGulosa, thumb: thumbGulosa,
     desc: 'Arraste a bolinha para comer as menores e crescer. Fuja das maiores, as de sobrancelha brava, que vêm atrás de você.',
-    rec: () => ['Maior tamanho', String(readNum('gulosa.best'))] },
+    rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] },
   { id: 'jardim-maluco', name: 'Jardim Maluco', mount: mountJardimMaluco, thumb: thumbJardim,
     desc: 'Bichinhos tristes passam pela trilha. Plante margaridas, girassóis e lavandas para deixá-los felizes antes de chegarem na toca. Cada um feliz vira moeda.',
     rec: () => ['Recorde', readNum('jardim.best') + ' pontos'] },
