@@ -465,7 +465,16 @@ const GAME_LIST = [
     rec: () => { const b = readNum('abismo.best.normal'); return ['Melhor tempo no Normal', b ? Math.floor(b / 60) + ':' + String(b % 60).padStart(2, '0') : '--:--']; } },
   { id: 'bairro-turbo', name: 'Bairro Turbo', mount: mountBairroTurbo, thumb: thumbBairro,
     desc: 'Uma cidade grande em 3D para explorar a pé ou de carro, com a câmera atrás de você: missões, armas no chão, gangues e procurado de até 5 estrelas.',
-    rec: () => ['Moedas guardadas', String(readNum('bairro.moedas'))] }
+    rec: () => ['Moedas guardadas', String(readNum('bairro.moedas'))] },
+  { id: 'torre-bamba', name: 'Torre Bamba', mount: mountTorreBamba, thumb: thumbTorre,
+    desc: 'Um toque só: solte o bloco que vai e volta em cima da torre. O que sobra para fora é cortado. Acerte em cheio para fazer combo.',
+    rec: () => ['Recorde', readNum('torre.best') + ' andares'] },
+  { id: 'pulo-do-sapo', name: 'Pulo do Sapo', mount: mountPuloDoSapo, thumb: thumbSapo,
+    desc: 'Pule de folha em folha no rio. As vitórias-régias andam com a correnteza e afundam se você demorar. Moedas liberam sapos novos.',
+    rec: () => ['Recorde', readNum('sapo.best') + ' fileiras'] },
+  { id: 'bolinha-gulosa', name: 'Bolinha Gulosa', mount: mountBolinhaGulosa, thumb: thumbGulosa,
+    desc: 'Arraste a bolinha para comer as menores e crescer. Fuja das maiores, as de sobrancelha brava, que vêm atrás de você.',
+    rec: () => ['Maior tamanho', String(readNum('gulosa.best'))] }
 ];
 const GAME_BY_ID = {};
 GAME_LIST.forEach(g => { GAME_BY_ID[g.id] = g; });
@@ -611,6 +620,73 @@ function openGame(id, data) {
   cab.classList.add('is-playing');
   startBtn.disabled = true; exitBtn.disabled = false;
   const stage = view.querySelector('.stage'); if (stage) stage.focus({ preventScroll: true });
+}
+
+function thumbTorre(c) {
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#6a5cff'); sky.addColorStop(1, '#ffb3d1');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,.6)';
+  [[90, 70, 30], [120, 76, 24], [520, 110, 28], [548, 118, 20]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+  const box = (cx, top, w, h, hue) => {
+    const a = w * .866, b = w * .5;
+    const poly = (pts, f) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = f; g.fill(); };
+    poly([[cx + a, top], [cx, top + b], [cx, top + b + h], [cx + a, top + h]], 'hsl(' + hue + ',62%,47%)');
+    poly([[cx - a, top], [cx, top + b], [cx, top + b + h], [cx - a, top + h]], 'hsl(' + hue + ',58%,36%)');
+    poly([[cx, top - b], [cx + a, top], [cx, top + b], [cx - a, top]], 'hsl(' + hue + ',78%,64%)');
+  };
+  for (let i = 0; i < 9; i++) box(W / 2, H - i * 26 + 10, 120, 26, 330 + i * 9);
+  box(W / 2 + 120, H - 9 * 26 + 10 - 20, 110, 26, 330 + 9 * 9);
+  g.font = '400 64px "Lilita One", sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
+  g.lineWidth = 12; g.strokeStyle = '#2a1a0e'; g.strokeText('9', W / 2, 74); g.fillStyle = '#fff'; g.fillText('9', W / 2, 74);
+}
+
+function thumbSapo(c) {
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  const w = g.createLinearGradient(0, 0, 0, H); w.addColorStop(0, '#2ec4cf'); w.addColorStop(1, '#1886b0');
+  g.fillStyle = w; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 4; g.lineCap = 'round';
+  for (let i = 0; i < 9; i++) { const x = (i * 173) % W, y = 30 + (i * 97) % (H - 60); g.beginPath(); g.moveTo(x - 20, y); g.quadraticCurveTo(x - 10, y - 7, x, y); g.quadraticCurveTo(x + 10, y + 7, x + 20, y); g.stroke(); }
+  const pad = (x, y, r, rot) => {
+    g.fillStyle = 'rgba(0,50,70,.28)'; g.beginPath(); g.arc(x + 8, y + 10, r, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, rot + .32, rot + 6.28 - .32); g.closePath(); g.fillStyle = '#3cb54a'; g.fill();
+    g.lineWidth = 5; g.strokeStyle = '#23893a'; g.stroke();
+  };
+  pad(110, 90, 58, 1); pad(330, 70, 52, 4); pad(540, 110, 60, 2.2); pad(200, 270, 62, 5); pad(470, 280, 56, .5);
+  g.fillStyle = '#ffcf3a'; g.beginPath(); g.arc(350, 80, 16, 0, 7); g.fill(); g.fillStyle = '#ffb51f'; g.beginPath(); g.arc(350, 80, 10, 0, 7); g.fill();
+  const fx = 200, fy = 262;
+  g.fillStyle = '#2f9a3a';
+  [-1, 1].forEach(m => { g.beginPath(); g.ellipse(fx + m * 26, fy + 18, 11, 20, m * -.5, 0, 7); g.fill(); });
+  g.fillStyle = '#5fd35a'; g.beginPath(); g.ellipse(fx, fy, 30, 34, 0, 0, 7); g.fill();
+  [-1, 1].forEach(m => {
+    g.fillStyle = '#5fd35a'; g.beginPath(); g.arc(fx + m * 16, fy - 26, 15, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(fx + m * 16, fy - 27, 11, 0, 7); g.fill();
+    g.fillStyle = '#1d1d1d'; g.beginPath(); g.arc(fx + m * 16, fy - 30, 6, 0, 7); g.fill();
+  });
+}
+
+function thumbGulosa(c) {
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  g.fillStyle = '#fff4e0'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#f1d6ae'; g.lineWidth = 4; g.beginPath();
+  for (let x = 0; x <= W; x += 64) { g.moveTo(x, 0); g.lineTo(x, H); }
+  for (let y = 0; y <= H; y += 64) { g.moveTo(0, y); g.lineTo(W, y); }
+  g.stroke();
+  const blob = (x, y, r, col, mad) => {
+    if (mad) { g.strokeStyle = 'rgba(255,40,40,.45)'; g.lineWidth = 10; g.beginPath(); g.arc(x, y, r + 10, 0, 7); g.stroke(); }
+    g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = Math.max(3, r * .08); g.strokeStyle = 'rgba(30,15,5,.55)'; g.stroke();
+    [-1, 1].forEach(m => {
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(x + m * r * .3, y - r * .12, r * .22, 0, 7); g.fill();
+      g.fillStyle = '#1d1d1d'; g.beginPath(); g.arc(x + m * r * .3, y - r * .12, r * .12, 0, 7); g.fill();
+      if (mad) { g.strokeStyle = '#2a1a0e'; g.lineWidth = r * .09; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + m * r * .55, y - r * .5); g.lineTo(x + m * r * .1, y - r * .32); g.stroke(); }
+    });
+    g.strokeStyle = '#2a1a0e'; g.lineWidth = Math.max(3, r * .07); g.beginPath();
+    if (mad) g.arc(x, y + r * .43, r * .2, Math.PI + .4, -.4); else g.arc(x, y + r * .1, r * .22, .25, Math.PI - .25);
+    g.stroke();
+  };
+  blob(120, 270, 26, '#3ec6ff'); blob(560, 70, 22, '#7be36a'); blob(470, 300, 18, '#ff7fc4');
+  blob(510, 200, 92, '#ff5a4e', true);
+  blob(270, 160, 56, '#ffd23f');
 }
 
 function thumbBairro(c) {

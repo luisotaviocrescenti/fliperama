@@ -7,7 +7,10 @@ const GAMES = [
   { id: 'cobrinha', file: 'cobrinha.html', fn: 'mountCobrinha' },
   { id: 'pega-pega', file: 'pega-pega.html', fn: 'mountPegaPega' },
   { id: 'abismo', file: 'abismo.html', fn: 'mountAbismo' },
-  { id: 'bairro-turbo', file: 'bairro-turbo.html', fn: 'mountBairroTurbo' }
+  { id: 'bairro-turbo', file: 'bairro-turbo.html', fn: 'mountBairroTurbo' },
+  { id: 'torre-bamba', file: 'torre-bamba.html', fn: 'mountTorreBamba' },
+  { id: 'pulo-do-sapo', file: 'pulo-do-sapo.html', fn: 'mountPuloDoSapo' },
+  { id: 'bolinha-gulosa', file: 'bolinha-gulosa.html', fn: 'mountBolinhaGulosa' }
 ];
 
 function once(src, from, to, label) {
@@ -61,7 +64,7 @@ const out =
   '<title>Fliperama</title>\n' +
   '<link rel="preconnect" href="https://fonts.googleapis.com">\n' +
   '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n' +
-  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Big+Shoulders+Display:wght@700;900&family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Bungee&family=Silkscreen:wght@400;700&family=Teko:wght@500;600;700&display=swap">\n' +
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Big+Shoulders+Display:wght@700;900&family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Bungee&family=Lilita+One&family=Nunito:wght@600;800&family=Silkscreen:wght@400;700&family=Teko:wght@500;600;700&display=swap">\n' +
   '<style>\n' +
   '[hidden] { display: none !important; }\n' +
   '</style>\n' +
