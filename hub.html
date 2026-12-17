@@ -474,7 +474,7 @@ const GAME_LIST = [
     rec: () => ['Recorde', readNum('sapo.best') + ' fileiras'] },
   { id: 'bolinha-gulosa', name: 'Bolinha Gulosa', mount: mountBolinhaGulosa, thumb: thumbGulosa,
     desc: 'Arraste a bolinha para comer as menores e crescer. Fuja das maiores, as de sobrancelha brava, que vêm atrás de você.',
-    rec: () => ['Maior tamanho', String(readNum('gulosa.best'))] }
+    rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] }
 ];
 const GAME_BY_ID = {};
 GAME_LIST.forEach(g => { GAME_BY_ID[g.id] = g; });
