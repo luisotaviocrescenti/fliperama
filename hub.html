@@ -84,60 +84,122 @@ body {
 @keyframes cab-off { 0% { transform: none; filter: none; } 70% { transform: scale(1, .015); filter: brightness(3); } 100% { transform: scale(0, .01); filter: brightness(5); } }
 @keyframes cab-on { 0% { transform: scale(1, .01); filter: brightness(5); } 45% { transform: scale(1, .03); filter: brightness(2); } 100% { transform: none; filter: none; } }
 
-/* menu dentro do tubo */
+/* menu dentro do tubo: à esquerda o destaque do jogo escolhido (miniatura grande que passeia devagar,
+   nome, etiquetas, descrição, recorde e o botão Jogar), à direita a lista de jogos, que rola sozinha */
 .cab-menu {
-  box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; justify-content: center;
-  gap: clamp(10px, 4cqh, 28px); padding: clamp(14px, 4cqh, 34px) clamp(14px, 4cqw, 40px);
+  --acc: var(--cab-trim);
+  box-sizing: border-box; height: 100%; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "hud hud" "feat list";
+  gap: clamp(8px, 2.6cqh, 18px) clamp(12px, 2.6cqw, 28px); padding: clamp(12px, 3.4cqh, 28px) clamp(14px, 3.4cqw, 34px);
   font-family: var(--cab-font-pixel); text-shadow: 0 0 6px rgba(244, 240, 228, .35);
 }
-.cab-hud { display: flex; justify-content: space-between; gap: 12px; font-size: clamp(10px, 1.6cqw, 14px); letter-spacing: .14em; color: var(--cab-dim); }
+.cab-hud { grid-area: hud; display: flex; justify-content: space-between; gap: 12px; font-size: clamp(10px, 1.5cqw, 13px); letter-spacing: .14em; color: var(--cab-dim); }
 .cab-hud b { font-weight: 700; color: var(--cab-phos); }
 .cab-hud-mid { color: var(--cab-cool); text-shadow: 0 0 8px rgba(69, 212, 255, .6); }
-.cab-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 2.4cqw, 26px); width: min(100%, 220cqh); align-self: center; }
-.cab-tile {
-  display: flex; flex-direction: column; align-items: stretch; gap: clamp(8px, 1.6cqh, 14px);
-  background: none; border: 0; padding: 0; color: var(--cab-dim); cursor: pointer; text-align: center;
-  font: 700 clamp(12px, 2.3cqw, 21px)/1 var(--cab-font-pixel); letter-spacing: .06em; text-transform: uppercase; text-shadow: inherit;
+
+.cab-feat { grid-area: feat; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, 1.8cqh, 12px); overflow: hidden; }
+.cab-big {
+  position: relative; flex: 0 1 auto; min-height: 0; aspect-ratio: 16 / 9; align-self: flex-start; width: min(100%, 44cqh * 16 / 9);
+  overflow: hidden; border-radius: 8px; background: #000; cursor: pointer; padding: 0;
+  border: 3px solid var(--acc); box-shadow: 0 0 0 3px #000, 0 0 28px color-mix(in srgb, var(--acc) 45%, transparent);
+  transition: border-color .2s, box-shadow .2s;
 }
-.cab-shot { display: block; padding: 4px; background: #000; border: 3px solid #2e2840; transition: transform .15s, border-color .15s; }
-.cab-shot canvas { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; filter: saturate(.5) brightness(.55); transition: filter .15s; }
-.cab-tname::before { content: "▶ "; visibility: hidden; color: var(--cab-hot); }
-.cab-tile[aria-current="true"] { color: var(--cab-trim); text-shadow: 0 0 10px rgba(245, 197, 24, .55); }
-.cab-tile[aria-current="true"] .cab-shot { border-color: var(--cab-trim); transform: translateY(-4px); box-shadow: 0 0 22px rgba(245, 197, 24, .4); }
+.cab-big canvas { position: absolute; inset: 0; width: 100%; height: 100%; animation: cab-pan 9s ease-in-out infinite alternate; }
+@keyframes cab-pan { from { transform: scale(1.04) translate(-1.5%, 1%); } to { transform: scale(1.14) translate(2%, -1.5%); } }
+.cab-big.is-pop canvas { animation: cab-pop .35s ease-out, cab-pan 9s .35s ease-in-out infinite alternate; }
+@keyframes cab-pop { from { opacity: 0; transform: scale(1.25); filter: brightness(2.4); } to { opacity: 1; transform: scale(1.04) translate(-1.5%, 1%); filter: none; } }
+.cab-big::after { /* reflexo e linhas de varredura só na miniatura */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, 0) 32%), linear-gradient(0deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 38%);
+}
+.cab-new {
+  position: absolute; z-index: 1; top: 12px; right: -34px; width: 130px; padding: 4px 0; transform: rotate(35deg); text-align: center;
+  background: var(--cab-hot); color: #fff; font: 700 11px/1 var(--cab-font-pixel); letter-spacing: .18em; text-shadow: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+}
+.cab-big-name {
+  position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 9px; margin: 0; text-align: left;
+  font: 400 clamp(18px, 3.6cqw, 34px)/1 var(--cab-font-sign); letter-spacing: .02em; color: #fff;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, .55), 0 0 18px color-mix(in srgb, var(--acc) 80%, transparent);
+}
+.cab-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cab-tags li {
+  padding: 4px 8px 3px; border-radius: 999px; font-size: clamp(9px, 1.3cqw, 11px); letter-spacing: .12em; text-transform: uppercase; text-shadow: none;
+  color: var(--acc); border: 1px solid color-mix(in srgb, var(--acc) 60%, transparent); background: color-mix(in srgb, var(--acc) 12%, transparent);
+}
+.cab-desc { margin: 0; min-height: 0; font: 400 clamp(13px, 1.7cqw, 16px)/1.45 var(--cab-font-ui); color: var(--cab-phos); text-shadow: none; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.cab-go-row { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; }
+.cab-rec { margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: clamp(9px, 1.3cqw, 12px); letter-spacing: .14em; color: var(--cab-dim); }
+.cab-rec b { font-size: clamp(18px, 3cqw, 28px); letter-spacing: .04em; color: var(--cab-hot); text-shadow: 0 0 10px rgba(255, 79, 139, .55); font-variant-numeric: tabular-nums; }
+.cab-go {
+  display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px 11px; border: 0; border-radius: 10px; cursor: pointer;
+  font: 400 clamp(15px, 2.4cqw, 22px)/1 var(--cab-font-sign); letter-spacing: .06em; color: #22122b; text-shadow: none;
+  background: linear-gradient(180deg, #ffe066, #ffab3d 55%, #ff7a5c); box-shadow: 0 5px 0 #9c3f22, 0 8px 18px rgba(0, 0, 0, .5), 0 0 24px rgba(255, 171, 61, .35);
+  transition: transform .06s, box-shadow .06s;
+}
+.cab-go:active { transform: translateY(4px); box-shadow: 0 1px 0 #9c3f22, 0 3px 8px rgba(0, 0, 0, .5); }
+.cab-go .cab-go-ar { animation: cab-nudge .9s ease-in-out infinite; }
+@keyframes cab-nudge { 50% { transform: translateX(4px); } }
+.cab-go:focus { outline: none; }
+.cab-go:focus-visible { outline: 2px dashed var(--cab-cool); outline-offset: 4px; }
+.cab-keys { margin: 0; font-size: clamp(9px, 1.2cqw, 11px); letter-spacing: .14em; color: var(--cab-dim); }
+
+.cab-list {
+  grid-area: list; position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #3a3150 transparent;
+  display: flex; flex-direction: column; gap: 6px; padding: 4px 6px 26px 4px; margin: -4px -6px -4px -4px;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 30px), transparent);
+}
+.cab-tile {
+  --acc: var(--cab-trim);
+  flex: none; display: flex; align-items: center; gap: 12px; padding: 5px 10px 5px 5px; border-radius: 8px; cursor: pointer; text-align: left;
+  background: rgba(255, 255, 255, .03); border: 2px solid transparent; color: var(--cab-dim);
+  font: 700 clamp(11px, 1.6cqw, 15px)/1.15 var(--cab-font-pixel); letter-spacing: .05em; text-transform: uppercase; text-shadow: inherit;
+  transition: background .12s, border-color .12s, color .12s, transform .12s;
+}
+.cab-tile:hover { background: rgba(255, 255, 255, .07); color: var(--cab-phos); }
+.cab-shot { flex: none; width: clamp(64px, 11cqw, 104px); border-radius: 4px; overflow: hidden; background: #000; box-shadow: 0 0 0 2px #2e2840; }
+.cab-shot canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; filter: saturate(.6) brightness(.7); transition: filter .12s; }
+.cab-tname { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cab-tname small { font: 400 clamp(9px, 1.15cqw, 11px)/1 var(--cab-font-ui); letter-spacing: .02em; text-transform: none; color: var(--cab-dim); text-shadow: none; }
+.cab-tnew { align-self: flex-start; padding: 2px 5px 1px; border-radius: 3px; background: var(--cab-hot); color: #fff; font-size: 9px; letter-spacing: .14em; text-shadow: none; }
+.cab-tile[aria-current="true"] {
+  color: #fff; transform: translateX(3px);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 26%, transparent), color-mix(in srgb, var(--acc) 6%, transparent));
+  border-color: var(--acc); box-shadow: 0 0 16px color-mix(in srgb, var(--acc) 35%, transparent);
+}
+.cab-tile[aria-current="true"] .cab-shot { box-shadow: 0 0 0 2px var(--acc); }
 .cab-tile[aria-current="true"] canvas { filter: none; }
-.cab-tile[aria-current="true"] .cab-tname::before { visibility: visible; animation: cab-blink 1s steps(1) infinite; }
 .cab-tile:focus { outline: none; }
-.cab-tile:focus-visible .cab-shot { outline: 2px dashed var(--cab-cool); outline-offset: 4px; }
-.cab-info { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; min-height: 2.6em; }
-.cab-desc { margin: 0; flex: 1 1 320px; min-width: 0; max-width: 62ch; font: 400 clamp(13px, 1.9cqw, 16px)/1.45 var(--cab-font-ui); color: var(--cab-phos); text-shadow: none; }
-.cab-rec { margin: 0; display: flex; flex-direction: column; gap: 6px; text-align: right; font-size: clamp(10px, 1.5cqw, 13px); letter-spacing: .14em; color: var(--cab-dim); }
-.cab-rec b { font-size: clamp(18px, 3.4cqw, 30px); letter-spacing: .04em; color: var(--cab-hot); text-shadow: 0 0 10px rgba(255, 79, 139, .55); font-variant-numeric: tabular-nums; }
-.cab-press { margin: 0; text-align: center; font-size: clamp(14px, 2.6cqw, 24px); letter-spacing: .2em; color: var(--cab-trim); text-shadow: 0 0 12px rgba(245, 197, 24, .6); }
-.cab-press span { animation: cab-blink 1.1s steps(1) infinite; }
-.cab-keys { margin: -6px 0 0; text-align: center; font-size: clamp(9px, 1.4cqw, 12px); letter-spacing: .14em; color: var(--cab-dim); }
+.cab-tile:focus-visible { outline: 2px dashed var(--cab-cool); outline-offset: 2px; }
 @keyframes cab-blink { 50% { opacity: 0; } }
 
+/* tela estreita e alta (celular em pé): destaque em cima e a lista embaixo em duas colunas */
 @container (max-width: 560px) {
   .cab-hud-mid { display: none; }
+  .cab-menu { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "hud" "feat" "list"; padding: 10px; gap: 10px; }
+  .cab-big { width: min(100%, 27cqh * 16 / 9); align-self: center; }
+  .cab-desc { -webkit-line-clamp: 2; font-size: 13px; }
+  .cab-keys { display: none; }
+  .cab-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px; }
+  .cab-tile { flex-direction: column; align-items: stretch; gap: 6px; padding: 4px 4px 7px; font-size: 11px; text-align: center; }
+  .cab-tile[aria-current="true"] { transform: none; }
+  .cab-shot { width: 100%; }
+  .cab-tname { align-items: center; }
+  .cab-tname small { display: none; }
+  .cab-tnew { align-self: center; }
 }
-/* tela estreita e alta (celular em pé): os jogos viram uma lista */
-@container (max-width: 560px) and (min-height: 421px) {
-  .cab-tiles { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .cab-tile { flex-direction: row; align-items: center; gap: 14px; text-align: left; font-size: 15px; }
-  .cab-shot { flex: 0 0 38%; padding: 3px; border-width: 2px; }
-  .cab-menu { gap: 14px; }
-  .cab-tile[aria-current="true"] .cab-shot { transform: translateX(4px); }
-  .cab-rec { flex-direction: row; align-items: baseline; gap: 12px; text-align: left; }
+/* tela baixa (celular deitado): sem descrição, destaque e lista lado a lado */
+@container (max-height: 380px) {
+  .cab-hud { display: none; }
+  .cab-menu { grid-template-rows: minmax(0, 1fr); grid-template-areas: "feat list"; padding: 10px; gap: 10px 14px; }
+  .cab-keys { display: none; }
+  .cab-desc { -webkit-line-clamp: 2; font-size: 12px; }
+  .cab-big { width: min(100%, 56cqh * 16 / 9); }
+  .cab-tile { padding-block: 3px; gap: 8px; }
+  .cab-shot { width: 64px; }
+  .cab-tname small { display: none; }
+  .cab-go { padding: 9px 14px 8px; }
 }
-@container (max-height: 360px) {
-  .cab-desc { display: none; }
-  .cab-info { min-height: 0; justify-content: center; }
-  .cab-rec { flex-direction: row; align-items: baseline; gap: 12px; }
-  .cab-menu { gap: 10px; padding-block: 10px; }
-  .cab-tile { font-size: 12px; gap: 6px; }
-  .cab-keys { margin: 0; }
-}
-
 /* jogo dentro do tubo: o nome já está no letreiro e as instruções vão impressas no painel,
    então o título e as dicas do jogo somem, e letreiro e painel encolhem para a tela crescer */
 .cab-view > .cab-game { padding-block: 12px; align-items: center; }
@@ -314,9 +376,9 @@ body {
   .cab-plate { inset: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cab-press span, .cab-tile[aria-current="true"] .cab-tname::before, .cab-start:not(:disabled) .cab-cap { animation: none; }
+  .cab-big canvas, .cab-big.is-pop canvas, .cab-go .cab-go-ar, .cab-start:not(:disabled) .cab-cap { animation: none; }
   .cab-view.is-off, .cab-view.is-on { animation: none; }
-  .cab-shot, .cab-ball { transition: none; }
+  .cab-tile, .cab-shot canvas, .cab-ball { transition: none; }
 }
 </style>
 
@@ -455,27 +517,35 @@ function thumbAbismo(c) {
 
 const GAME_LIST = [
   { id: 'cobrinha', name: 'Cobrinha', mount: mountCobrinha, thumb: thumbCobrinha,
+    tags: ['Clássico', '5 modos'], acc: '#7ed957', short: 'Clássico com 5 modos',
     desc: 'Coma maçãs no jardim, cresça e não bata em nada. Cinco modos de jogo e ciclo de dia e noite.',
     rec: () => ['Recorde no Clássico', String(readNum('cobrinha.best'))] },
   { id: 'pega-pega', name: 'Pega-pega', mount: mountPegaPega, thumb: thumbPega,
+    tags: ['Esconde', 'Estratégia'], acc: '#45d4ff', short: 'Monte e fuja',
     desc: 'Um minuto para montar o esconderijo com caixas e rampas, um minuto para fugir do pegador.',
     rec: () => ['Você × pegador', readNum('pegapega.w') + ' × ' + readNum('pegapega.l')] },
   { id: 'abismo', name: 'Abismo', mount: mountAbismo, thumb: thumbAbismo,
+    tags: ['3D', 'Ação', 'Chefão'], acc: '#ff6b4f', short: 'Tiro em 3D',
     desc: 'Tiro em primeira pessoa numa estação tomada por criaturas. Ache os cartões, abra as portas e chegue à saída.',
     rec: () => { const b = readNum('abismo.best.normal'); return ['Melhor tempo no Normal', b ? Math.floor(b / 60) + ':' + String(b % 60).padStart(2, '0') : '--:--']; } },
   { id: 'bairro-turbo', name: 'Bairro Turbo', mount: mountBairroTurbo, thumb: thumbBairro,
+    tags: ['3D', 'Cidade', 'Carros'], acc: '#f5c518', short: 'Cidade em 3D',
     desc: 'Uma cidade grande em 3D para explorar a pé ou de carro, com a câmera atrás de você: missões, armas no chão, gangues e procurado de até 5 estrelas.',
     rec: () => ['Moedas guardadas', String(readNum('bairro.moedas'))] },
   { id: 'torre-bamba', name: 'Torre Bamba', mount: mountTorreBamba, thumb: thumbTorre,
+    tags: ['1 toque', 'Rapidinho'], acc: '#c98bff', short: 'Um toque',
     desc: 'Um toque só: solte o bloco que vai e volta em cima da torre. O que sobra para fora é cortado. Acerte em cheio para fazer combo.',
     rec: () => ['Recorde', readNum('torre.best') + ' andares'] },
   { id: 'pulo-do-sapo', name: 'Pulo do Sapo', mount: mountPuloDoSapo, thumb: thumbSapo,
+    tags: ['1 toque', 'Rio'], acc: '#4fe0b0', short: 'Um toque',
     desc: 'Pule de folha em folha no rio. As vitórias-régias andam com a correnteza e afundam se você demorar. Moedas liberam sapos novos.',
     rec: () => ['Recorde', readNum('sapo.best') + ' fileiras'] },
   { id: 'bolinha-gulosa', name: 'Bolinha Gulosa', mount: mountBolinhaGulosa, thumb: thumbGulosa,
+    tags: ['Arraste', '3 níveis'], acc: '#ff9f43', short: 'Coma e cresça',
     desc: 'Arraste a bolinha para comer as menores e crescer. Fuja das maiores, as de sobrancelha brava, que vêm atrás de você.',
     rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] },
   { id: 'fabrica-de-robos', name: 'Fábrica de Robôs', mount: mountFabricaDeRobos, thumb: thumbRobos,
+    tags: ['Estratégia', 'Pedidos'], acc: '#ffb020', short: 'Monte a linha', isNew: true,
     desc: 'Desenhe as esteiras, monte solda, pintura, motor e chip e entregue os pedidos no prazo. Separadores, energia, calor, máquinas rápidas ou precisas e pedidos urgentes.',
     rec: () => ['Maior faturamento', '$' + readNum('robos.best')] }
 ];
@@ -561,15 +631,30 @@ function closeGame() {
   screenCss.textContent = '';
 }
 
-function select(i, focus) {
+function select(i, focus, first) {
+  const prev = sel;
   sel = (i + GAME_LIST.length) % GAME_LIST.length;
   try { localStorage.setItem('fliperama.sel', String(sel)); } catch (e) {}
   const g = GAME_LIST[sel], [k, v] = g.rec();
-  view.querySelectorAll('.cab-tile').forEach((t, j) => t.setAttribute('aria-current', j === sel ? 'true' : 'false'));
-  const d = view.querySelector('#cab-desc'); if (d) d.textContent = g.desc;
-  const rk = view.querySelector('#cab-rec-k'); if (rk) rk.textContent = k;
-  const rv = view.querySelector('#cab-rec-v'); if (rv) rv.textContent = v;
-  if (focus) { const t = view.querySelectorAll('.cab-tile')[sel]; if (t) t.focus(); }
+  const tiles = view.querySelectorAll('.cab-tile');
+  tiles.forEach((t, j) => t.setAttribute('aria-current', j === sel ? 'true' : 'false'));
+  const menu = view.querySelector('.cab-menu'); if (!menu) return;
+  menu.style.setProperty('--acc', g.acc);
+  const set = (id, txt) => { const el = view.querySelector('#' + id); if (el) el.textContent = txt; };
+  set('cab-name', g.name); set('cab-desc', g.desc); set('cab-rec-k', k); set('cab-rec-v', v);
+  view.querySelector('#cab-new').hidden = !g.isNew;
+  view.querySelector('#cab-tags').innerHTML = g.tags.map(t => '<li>' + t + '</li>').join('');
+  const bigBox = view.querySelector('#cab-big'), cv = bigBox.querySelector('canvas');
+  if (g.full) { const c2 = cv.getContext('2d'); c2.clearRect(0, 0, 640, 360); c2.drawImage(g.full, 0, 0); }
+  if (first || prev !== sel) { bigBox.classList.remove('is-pop'); void bigBox.offsetWidth; bigBox.classList.add('is-pop'); }
+  // a lista rola só por dentro, sem mexer na página
+  const list = view.querySelector('#cab-list'), t = tiles[sel];
+  if (list && t) {
+    const top = t.offsetTop, bot = top + t.offsetHeight;
+    if (top < list.scrollTop + 4) list.scrollTop = top - 4;
+    else if (bot > list.scrollTop + list.clientHeight - 4) list.scrollTop = bot - list.clientHeight + 4;
+  }
+  if (focus && t) t.focus({ preventScroll: true });
 }
 
 function showHub(focusId) {
@@ -578,30 +663,41 @@ function showHub(focusId) {
   cab.classList.remove('is-playing'); decal.classList.remove('is-hint');
   if (focusId && GAME_BY_ID[focusId]) sel = GAME_LIST.indexOf(GAME_BY_ID[focusId]);
   view.scrollTop = 0;
+  const touch = coarseMq.matches;
   view.innerHTML =
     '<div class="cab-menu">' +
-      '<div class="cab-hud"><span><b>' + GAME_LIST.length + '</b> jogos</span><span class="cab-hud-mid">Selecione o jogo</span><span>Jogo <b>livre</b></span></div>' +
-      '<div class="cab-tiles">' + GAME_LIST.map((g, i) =>
-        '<button type="button" class="cab-tile" data-i="' + i + '" aria-current="false">' +
+      '<div class="cab-hud"><span><b>' + GAME_LIST.length + '</b> jogos</span><span class="cab-hud-mid">Escolha o seu jogo</span><span>Jogo <b>livre</b></span></div>' +
+      '<section class="cab-feat" aria-live="polite">' +
+        '<button type="button" class="cab-big" id="cab-big" tabindex="-1" aria-hidden="true"><canvas width="640" height="360"></canvas><span class="cab-new" id="cab-new">Novo</span><p class="cab-big-name" id="cab-name"></p></button>' +
+        '<ul class="cab-tags" id="cab-tags"></ul>' +
+        '<p class="cab-desc" id="cab-desc"></p>' +
+        '<div class="cab-go-row"><p class="cab-rec"><span id="cab-rec-k"></span><b id="cab-rec-v"></b></p>' +
+          '<button type="button" class="cab-go" id="cab-go">Jogar <span class="cab-go-ar" aria-hidden="true">▶&#xFE0E;</span></button></div>' +
+        '<p class="cab-keys">' + (touch ? 'Toque num jogo da lista para escolher' : '▲ ▼ escolhem · Enter joga') + '</p>' +
+      '</section>' +
+      '<div class="cab-list" id="cab-list" role="list">' + GAME_LIST.map((g, i) =>
+        '<button type="button" role="listitem" class="cab-tile" data-i="' + i + '" aria-current="false" style="--acc:' + g.acc + '">' +
         '<span class="cab-shot"><canvas width="256" height="144" data-thumb="' + g.id + '" aria-hidden="true"></canvas></span>' +
-        '<span class="cab-tname">' + g.name + '</span></button>').join('') + '</div>' +
-      '<div class="cab-info" aria-live="polite"><p class="cab-desc" id="cab-desc"></p><p class="cab-rec"><span id="cab-rec-k"></span><b id="cab-rec-v"></b></p></div>' +
-      '<p class="cab-press"><span>' + (coarseMq.matches ? 'Toque em Start' : 'Aperte Start') + '</span></p>' +
-      '<p class="cab-keys">' + (coarseMq.matches ? 'Toque num jogo para escolher' : '◀ ▶ escolhem · Enter joga') + '</p>' +
+        '<span class="cab-tname">' + (g.isNew ? '<span class="cab-tnew">Novo</span>' : '') + '<span>' + g.name + '</span><small>' + g.short + '</small></span></button>').join('') + '</div>' +
     '</div>';
-  // miniaturas desenhadas grandes e reduzidas, para ficarem com cara de pixel
-  const big = document.createElement('canvas'); big.width = 640; big.height = 360;
+  // cada miniatura é desenhada uma vez em 640x360: o destaque usa ela inteira, a lista reduzida, com cara de pixel
   view.querySelectorAll('canvas[data-thumb]').forEach(c => {
-    try { big.getContext('2d').clearRect(0, 0, 640, 360); GAME_BY_ID[c.dataset.thumb].thumb(big); c.getContext('2d').drawImage(big, 0, 0, c.width, c.height); } catch (e) {}
+    try {
+      const g = GAME_BY_ID[c.dataset.thumb];
+      if (!g.full) { g.full = document.createElement('canvas'); g.full.width = 640; g.full.height = 360; g.thumb(g.full); }
+      c.getContext('2d').drawImage(g.full, 0, 0, c.width, c.height);
+    } catch (e) {}
   });
+  view.querySelector('#cab-go').addEventListener('click', () => play());
+  view.querySelector('#cab-big').addEventListener('click', () => play());
   view.querySelectorAll('.cab-tile').forEach(t => {
     const i = +t.dataset.i;
     t.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && i !== sel) { select(i); blip([660]); } });
     t.addEventListener('click', () => { if (i === sel) play(); else { select(i); blip([660]); } });
   });
-  select(sel, !!focusId);
+  select(sel, !!focusId, true);
   subEl.textContent = GAME_LIST.length + ' jogos · jogo livre';
-  decal.innerHTML = coarseMq.matches ? 'Toque num jogo e depois em <b>Start</b>' : '<b>◀ ▶</b> escolhe o jogo · <b>Start</b> joga';
+  decal.innerHTML = touch ? 'Escolha na lista e toque em <b>Jogar</b>' : '<b>▲ ▼</b> escolhe o jogo · <b>Start</b> joga';
   startBtn.disabled = false; exitBtn.disabled = true;
 }
 
