@@ -114,10 +114,26 @@ function makeEnv(file, preset) {
   A.run(32); s = A.st();
   ok(s.p.r > r0 && s.score > sc0 && !s.dead, 'Gulosa: comer uma menor faz crescer (' + sc0 + ' → ' + s.score + ')');
   // uma maior em cima é fim de jogo
+  ok(s.t < 2, 'Gulosa: começo da partida');
+  { const big0 = s.b[2]; Object.assign(big0, { x: s.p.x, y: s.p.y, r: s.p.r * 2, born: 1 }); s.t = 0.5; A.run(32); ok(!A.st().dead, 'Gulosa: nos 2 primeiros segundos ninguém te engole'); big0.x = 800; big0.y = 800; big0.r = 5; }
+  s = A.st(); s.t = 3;
   const big = s.b[1]; Object.assign(big, { x: s.p.x, y: s.p.y, r: s.p.r * 2, born: 1 });
   A.run(32); s = A.st();
   ok(s.dead && s.msg === 'Engolido!', 'Gulosa: encostar numa maior é ser engolido');
   ok(+A.ls['gulosa.best'] === s.score, 'Gulosa: recorde salvo em gulosa.best (' + A.ls['gulosa.best'] + ')');
+}
+
+// ---------- Bolinha Gulosa: dificuldade ----------
+{
+  const A = makeEnv('bolinha-gulosa.html'); A.run(100);
+  A.tap(70, 486); A.run(16);
+  ok(A.st().mode === 'menu' && A.ls['gulosa.nivel'] === '1', 'Gulosa: tocar em Fácil escolhe Fácil sem começar a partida');
+  A.key('ArrowRight'); A.key('ArrowRight'); A.run(16);
+  ok(A.st().mode === 'menu' && A.ls['gulosa.nivel'] === '3', 'Gulosa: as setas no menu trocam a dificuldade');
+  A.tap(); A.run(16); let s = A.st();
+  s.b.forEach(b => { b.x = 800; b.y = 800; b.r = 5; });
+  Object.assign(s.b[1], { x: s.p.x, y: s.p.y, r: s.p.r * 2, born: 1 }); A.run(32); s = A.st();
+  ok(s.dead && +A.ls['gulosa.best.dificil'] > 0 && !(+A.ls['gulosa.best']), 'Gulosa: no Difícil não tem proteção e o recorde vai para gulosa.best.dificil');
 }
 
 console.log(fails ? fails + ' teste(s) falharam' : 'tudo certo');
