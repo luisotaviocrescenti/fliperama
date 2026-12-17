@@ -10,8 +10,7 @@ const GAMES = [
   { id: 'bairro-turbo', file: 'bairro-turbo.html', fn: 'mountBairroTurbo' },
   { id: 'torre-bamba', file: 'torre-bamba.html', fn: 'mountTorreBamba' },
   { id: 'pulo-do-sapo', file: 'pulo-do-sapo.html', fn: 'mountPuloDoSapo' },
-  { id: 'bolinha-gulosa', file: 'bolinha-gulosa.html', fn: 'mountBolinhaGulosa' },
-  { id: 'fabrica-de-robos', file: 'fabrica-de-robos.html', fn: 'mountFabricaDeRobos' }
+  { id: 'bolinha-gulosa', file: 'bolinha-gulosa.html', fn: 'mountBolinhaGulosa' }
 ];
 
 function once(src, from, to, label) {

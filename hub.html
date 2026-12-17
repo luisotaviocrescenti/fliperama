@@ -543,11 +543,7 @@ const GAME_LIST = [
   { id: 'bolinha-gulosa', name: 'Bolinha Gulosa', mount: mountBolinhaGulosa, thumb: thumbGulosa,
     tags: ['Arraste', '3 níveis'], acc: '#ff9f43', short: 'Coma e cresça',
     desc: 'Arraste a bolinha para comer as menores e crescer. Fuja das maiores, as de sobrancelha brava, que vêm atrás de você.',
-    rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] },
-  { id: 'fabrica-de-robos', name: 'Fábrica de Robôs', mount: mountFabricaDeRobos, thumb: thumbRobos,
-    tags: ['Estratégia', 'Pedidos'], acc: '#ffb020', short: 'Monte a linha', isNew: true,
-    desc: 'Desenhe as esteiras, monte solda, pintura, motor e chip e entregue os pedidos no prazo. Separadores, energia, calor, máquinas rápidas ou precisas e pedidos urgentes.',
-    rec: () => ['Maior faturamento', '$' + readNum('robos.best')] }
+    rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] }
 ];
 const GAME_BY_ID = {};
 GAME_LIST.forEach(g => { GAME_BY_ID[g.id] = g; });
@@ -738,28 +734,6 @@ function thumbTorre(c) {
   box(W / 2 + 120, H - 9 * 26 + 10 - 20, 110, 26, 330 + 9 * 9);
   g.font = '400 64px "Lilita One", sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
   g.lineWidth = 12; g.strokeStyle = '#2a1a0e'; g.strokeText('9', W / 2, 74); g.fillStyle = '#fff'; g.fillText('9', W / 2, 74);
-}
-
-function thumbRobos(c) {
-  const g = c.getContext('2d'), W = c.width, H = c.height;
-  for (let x = 0; x < W; x += 64) for (let y = 0; y < H; y += 64) { g.fillStyle = (x + y) % 128 ? '#2b3038' : '#2e333b'; g.fillRect(x, y, 64, 64); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(x, y, 64, 64); }
-  g.fillStyle = '#4a525e'; g.fillRect(0, 150, W, 76); g.fillStyle = '#1b1e23'; g.fillRect(0, 158, W, 60);
-  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 5; g.lineCap = 'round';
-  for (let x = 20; x < W; x += 30) { g.beginPath(); g.moveTo(x - 6, 176); g.lineTo(x + 4, 188); g.lineTo(x - 6, 200); g.stroke(); }
-  const robo = (x, col) => {
-    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(x + 2, 214, 24, 8, 0, 0, 7); g.fill();
-    g.fillStyle = col; g.beginPath(); g.roundRect(x - 20, 178, 40, 26, 8); g.fill(); g.beginPath(); g.roundRect(x - 14, 152, 28, 22, 6); g.fill();
-    g.fillStyle = '#11161c'; g.beginPath(); g.roundRect(x - 10, 157, 20, 9, 4); g.fill();
-    g.fillStyle = '#7dffb0'; g.beginPath(); g.arc(x - 4, 161, 2.5, 0, 7); g.arc(x + 4, 161, 2.5, 0, 7); g.fill();
-    g.fillStyle = '#1a1d22'; g.beginPath(); g.arc(x - 12, 208, 6, 0, 7); g.arc(x + 12, 208, 6, 0, 7); g.fill();
-  };
-  robo(120, '#8a939f'); robo(300, '#3d8bff'); robo(480, '#ff4b4b');
-  const mach = (x, y, top) => { g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.roundRect(x - 34, y - 24, 76, 74, 10); g.fill(); g.fillStyle = '#30363e'; g.beginPath(); g.roundRect(x - 38, y, 76, 40, 10); g.fill(); g.fillStyle = '#4c545f'; g.beginPath(); g.roundRect(x - 38, y - 30, 76, 50, 10); g.fill(); top(x, y - 8); };
-  mach(210, 62, (x, y) => { g.fillStyle = '#ff8a3a'; g.fillRect(x - 6, y, 12, 40); g.fillStyle = '#2a2f36'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); });
-  mach(390, 62, (x, y) => { g.fillStyle = '#3d8bff'; g.beginPath(); g.roundRect(x - 24, y - 14, 48, 26, 6); g.fill(); });
-  mach(300, 300, (x, y) => { g.fillStyle = '#b8c2cf'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, q = i % 2 ? 22 : 16; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); g.fillStyle = '#2a2f36'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); });
-  for (let i = 0; i < 22; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.6, v = 10 + Math.random() * 40; g.strokeStyle = i % 2 ? '#ffd27a' : '#fff2c0'; g.lineWidth = 3; g.beginPath(); g.moveTo(210 + Math.cos(a) * 8, 150 + Math.sin(a) * 8); g.lineTo(210 + Math.cos(a) * v, 150 + Math.sin(a) * v); g.stroke(); }
-  g.save(); g.beginPath(); g.rect(0, H - 14, W, 14); g.clip(); g.fillStyle = '#ffb020'; g.fillRect(0, H - 14, W, 14); g.fillStyle = '#1a1d22'; for (let x = -14; x < W; x += 28) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + 14, H); g.lineTo(x + 28, H - 14); g.lineTo(x + 14, H - 14); g.fill(); } g.restore();
 }
 
 function thumbSapo(c) {
