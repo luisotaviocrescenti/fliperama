@@ -232,5 +232,20 @@ ok(s.st.cars.filter(c => c.drv === 'police' && !c.leave).length === 5, '5 estrel
   Q.key('ArrowDown'); Q.run(600); Q.key('ArrowDown', true); Q.run(400);
   ok(qc.dmg[0] === before, 'dar ré solto não piora a frente');
 }
+// 10) atropelar: a pessoa some numa nuvem, o carro segue e a guarda fica de olho
+{
+  const R = makeEnv(41);
+  R.click({ act: 'play' });
+  const r = R.snap();
+  const rc = r.st.cars.find(c => c.drv === 'ai');
+  r.st.pl.car = rc; rc.drv = 'player'; rc.path = [];
+  Object.assign(rc, { x: 15, y: 25, a: 0, v: 8 }); r.st.cars = [rc];
+  const victim = r.st.peds[0]; r.st.peds.length = 0; r.st.peds.push(Object.assign(victim, { x: 18, y: 25, sp: 1, jump: 0, wait: 5 }));
+  r.st.gang.length = 0; r.st.heat = 0;
+  R.key('ArrowUp'); R.run(800); R.key('ArrowUp', true);
+  ok(!r.st.peds.includes(victim), 'atropelar: a pessoa some');
+  ok(rc.x > 19, 'atropelar: o carro não para (x ' + rc.x.toFixed(1) + ')');
+  ok(r.st.heat > .5, 'atropelar: aumenta o procurado (' + r.st.heat.toFixed(2) + ')');
+}
 console.log(fails ? fails + ' falha(s)' : 'tudo certo');
 process.exitCode = fails ? 1 : 0;
