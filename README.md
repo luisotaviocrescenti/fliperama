@@ -8,6 +8,11 @@ Os jogos de hoje:
 - **Pega-pega.** Num galpão, você tem um minuto para montar o esconderijo levantando caixas e rampas e mais um minuto para fugir do pegador, que só consegue empurrar.
 - **Abismo.** Tiro em primeira pessoa numa estação de pesquisa escura, iluminada pela lanterna presa na arma. Os bichos são modelos 3D montados e animados por código, com sombra no chão e sangue que mancha o piso. No fim, atrás da porta azul, fica o ninho da Rainha: a porta se tranca, ela cospe leques de ácido, solta filhotes da barriga e avança de carga, e o painel de saída só destrava quando ela cai. Nome, mapa, desenhos e sons são originais. O quarto passa pelo Bairro Turbo: trânsito rodando, andar e dirigir, as quatro missões, a guarda chegando e desistindo, pegar arma, derrubar gangue, desmaiar e o procurado com 5 estrelas e 5 viaturas.
 - **Bairro Turbo.** Uma cidade em 3D, com 10 × 10 quarteirões, para explorar a pé ou de carro com a câmera atrás de você. Tem trânsito, gente na calçada, missões (entregas da pizzaria, táxi, corrida e gatinhos fujões), quinze joias escondidas, armas no chão para pegar, duas gangues com território (a Gangue do Raio e a Gangue Sombra) e um nível de procurado de 1 a 5 estrelas: quanto mais estrelas, mais viaturas da guarda vêm atrás. Quem leva tiro cai e some numa nuvem, sem sangue. ▲ anda e acelera, ▼ volta e dá ré, ◀ ▶ viram. O 3D é desenhado com WebGL, sem biblioteca de fora. Nome, cidade, personagens e desenhos são originais.
+- **Torre Bamba.** Um bloco vai e volta em cima da torre e um toque solta. O que sobra para fora é cortado e cai. Acertar em cheio dá "Perfeito!" com som subindo de tom, e a partir do terceiro seguido o bloco ganha tamanho de volta. O céu muda de cor conforme a torre sobe, até virar noite estrelada.
+- **Pulo do Sapo.** Um toque pula para a próxima fileira de vitórias-régias, que andam com a correnteza. A folha em que o sapo está afunda se ele demorar, e a correnteza leva quem chega na margem. Moedas nas folhas liberam o sapo rosa (30) e o dourado (100), escolhidos no menu.
+- **Bolinha Gulosa.** Segure e arraste (ou use as setas) para guiar a bolinha: as menores fogem e viram comida, as maiores, de sobrancelha brava, vêm atrás de você. A câmera abre conforme você cresce.
+
+Os três últimos são jogos em pé, desenhados num canvas só (menu, placar e fim de jogo ficam dentro do desenho), e no menu ficam jogando sozinhos até alguém tocar.
 
 Os recordes e as configurações ficam salvos no navegador de quem joga.
 
@@ -19,7 +24,7 @@ Com o GitHub Pages ligado (Settings > Pages, publicando a partir de um branch, p
 
 ## Como os arquivos se juntam
 
-Cada jogo tem o seu arquivo: `cobrinha.html`, `pega-pega.html`, `abismo.html` e `bairro-turbo.html`. O `hub.html` é o gabinete com o menu. O `build.js` junta tudo:
+Cada jogo tem o seu arquivo: `cobrinha.html`, `pega-pega.html`, `abismo.html`, `bairro-turbo.html`, `torre-bamba.html`, `pulo-do-sapo.html` e `bolinha-gulosa.html`. O `hub.html` é o gabinete com o menu. O `build.js` junta tudo:
 
 ```
 node build.js
@@ -44,9 +49,10 @@ node harness.js cobrinha.html
 node harness3.js
 node harness5.js
 node harness6.js
+node harness7.js
 ```
 
-O primeiro passa pelos cinco modos da Cobrinha e pelas configurações. O segundo testa esconderijos do Pega-pega contra o pegador. O terceiro confere no Abismo se os cartões e a saída são alcançáveis, as portas, o tiro, os monstros e a luta com a Rainha (porta trancada, ataques, saída liberada depois que ela cai). Ele desenha cada quadro também, então demora cerca de um minuto. O quarto passa pelo Bairro Turbo: trânsito rodando, andar e dirigir, as quatro missões, a guarda chegando e desistindo, pegar arma, derrubar gangue, desmaiar e o procurado com 5 estrelas e 5 viaturas.
+O primeiro passa pelos cinco modos da Cobrinha e pelas configurações. O segundo testa esconderijos do Pega-pega contra o pegador. O terceiro confere no Abismo se os cartões e a saída são alcançáveis, as portas, o tiro, os monstros e a luta com a Rainha (porta trancada, ataques, saída liberada depois que ela cai). Ele desenha cada quadro também, então demora cerca de um minuto. O quarto passa pelo Bairro Turbo: trânsito rodando, andar e dirigir, as quatro missões, a guarda chegando e desistindo, pegar arma, derrubar gangue, desmaiar e o procurado com 5 estrelas e 5 viaturas. O `harness7.js` testa os três joguinhos de um toque: acerto em cheio e corte na Torre Bamba, folhas, moedas, afundar e splash no Pulo do Sapo, comer e ser engolido na Bolinha Gulosa, e os recordes salvos de cada um.
 
 O `harness2.js` foi escrito para a primeira versão do Pega-pega e não roda sozinho com a atual. Ele continua aqui porque o `harness3.js` usa a preparação dele.
 

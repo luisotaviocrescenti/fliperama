@@ -1,0 +1,218 @@
+<title>Torre Bamba</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+/* Jogo em pé (9:16) desenhado num canvas só: menu, placar e fim de jogo ficam dentro do próprio desenho */
+:root { --page: #2a1640; --ink: #fff7e2; --accent: #ffcf3a; color-scheme: dark; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--page); color: var(--ink); font: 600 15px/1.4 Nunito, system-ui, sans-serif;
+  box-sizing: border-box; min-height: 100%; height: auto; padding: 12px;
+  display: flex; justify-content: center;
+}
+.wrap { width: 100%; max-width: min(430px, calc((100vh - 80px) * 9 / 16)); display: flex; flex-direction: column; gap: 10px; }
+.fit { display: flex; justify-content: center; min-width: 0; width: 100%; }
+.stage {
+  position: relative; width: 100%; line-height: 0; border-radius: 18px; overflow: hidden; background: #000;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .7);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer;
+}
+.stage:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+canvas { display: block; width: 100%; height: auto; }
+.hint { margin: 0; text-align: center; font-size: 14px; opacity: .85; }
+</style>
+<main class="wrap">
+  <div class="fit" id="fit">
+    <div class="stage" id="stage" tabindex="0" aria-label="Torre Bamba. Toque, clique ou aperte Espaço para soltar o bloco.">
+      <canvas id="cv" width="720" height="1280" aria-hidden="true"></canvas>
+    </div>
+  </div>
+  <p class="hint"><b>Toque</b>, clique ou <b>Espaço</b> solta o bloco · acerte em cheio para ganhar combo</p>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d'), fit = $('fit'), stage = $('stage');
+  const coarse = matchMedia('(pointer: coarse)');
+  let actx = null, last = performance.now();
+const W=360,H=640,TAU=Math.PI*2,R=Math.random;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
+const FONT='"Lilita One",Nunito,sans-serif';
+
+  // recordes guardados no navegador (o menu do fliperama lê estas chaves)
+  const KEYS = { torre: 'torre.best' };
+  const num = k => { try { return parseInt(localStorage.getItem(k) || '0', 10) || 0; } catch (e) { return 0; } };
+  const save = {};
+  for (const k in KEYS) save[k] = num(KEYS[k]);
+  const persist = () => { for (const k in KEYS) { try { localStorage.setItem(KEYS[k], String(save[k] || 0)); } catch (e) {} } };
+  const sound = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} };
+  function beep(f, d, type, v) {
+    if (!actx) return;
+    try { const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain(); o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(v || .06, t); g.gain.exponentialRampToValueAtTime(.0001, t + (d || .12)); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + (d || .12)); } catch (e) {}
+  }
+function txt(c,s,x,y,size,fill,opt){opt=opt||{};c.font=size+'px '+FONT;c.textAlign=opt.align||'center';c.textBaseline='middle';c.lineJoin='round';
+ if(opt.stroke!==false){c.lineWidth=size*.22;c.strokeStyle=opt.stroke||'#2a1a0e';c.strokeText(s,x,y+size*.06)}
+ if(opt.shadow){c.fillStyle=opt.shadow;c.fillText(s,x,y+size*.1)}
+ c.fillStyle=fill;c.fillText(s,x,y)}
+function circ(c,x,y,r,f){c.beginPath();c.arc(x,y,Math.max(0,r),0,TAU);c.fillStyle=f;c.fill()}
+function coin(c,x,y,r,t){const sq=Math.abs(Math.cos(t*3));c.save();c.translate(x,y);c.scale(.35+.65*sq,1);circ(c,0,2,r,'#b8740f');circ(c,0,0,r,'#ffcf3a');circ(c,0,0,r*.68,'#ffb51f');c.fillStyle='#fff6';c.fillRect(-r*.5,-r*.6,r*.25,r*.9);c.restore()}
+
+function die(s,G,msg){if(s.dead)return;s.dead=true;s.msg=msg;s.deadT=0;
+ if(s.auto)return;
+ s.newBest=false;const k=G.key;if(s.score>(save[k]||0)){save[k]=s.score;s.newBest=s.score>0}persist();beep(160,.4,'sawtooth',.05)}
+
+
+function overlay(c,s,G){
+ if(s.mode==='menu'){
+  const gr=c.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0008');gr.addColorStop(.45,'#0000');gr.addColorStop(.8,'#0000');gr.addColorStop(1,'#0009');c.fillStyle=gr;c.fillRect(0,0,W,H);
+  const b=Math.sin(s.t*3)*4;
+  c.save();c.translate(W/2,150+b);c.rotate(-.05);
+  txt(c,G.title[0],0,-34,58,G.tc[0],{shadow:'#2a1a0e'});txt(c,G.title[1],0,26,66,G.tc[1],{shadow:'#2a1a0e'});c.restore();
+  const best=save[G.key]||0;if(best)txt(c,'Recorde '+best,W/2,236,22,'#fff');
+  G.menuExtra&&G.menuExtra(c,s);
+  const p=1+Math.sin(s.t*5)*.05;c.save();c.translate(W/2,H-86);c.scale(p,p);
+  c.beginPath();c.roundRect(-110,-28,220,56,28);c.fillStyle='#2a1a0e';c.fill();c.beginPath();c.roundRect(-110,-32,220,56,28);c.fillStyle='#fff';c.fill();
+  txt(c,G.cta||'Toque para jogar',0,-4,24,'#2a1a0e',{stroke:false});c.restore();
+  return}
+ if(s.dead&&!s.auto&&s.deadT>.35){
+  const a=clamp((s.deadT-.35)*3,0,1),e=1-Math.pow(1-a,3);
+  c.fillStyle='rgba(20,10,4,'+(.45*a)+')';c.fillRect(0,0,W,H);
+  c.save();c.translate(W/2,300+(1-e)*60);c.globalAlpha=a;
+  c.beginPath();c.roundRect(-140,-150,280,300,30);c.fillStyle='#2a1a0e';c.fill();
+  c.beginPath();c.roundRect(-140,-158,280,300,30);c.fillStyle='#fff7e2';c.fill();
+  txt(c,s.msg||'Fim de jogo',0,-118,30,G.tc[1]);
+  txt(c,String(s.score),0,-40,84,'#2a1a0e',{stroke:false});
+  txt(c,G.unit,0,10,18,'#8a6a3a',{stroke:false});
+  const best=save[G.key]||0;
+  if(s.newBest){const w=1+Math.sin(s.t*8)*.06;c.save();c.translate(0,54);c.scale(w,w);txt(c,'NOVO RECORDE!',0,0,26,'#ffcf3a');c.restore()}
+  else txt(c,'Recorde '+best,0,54,22,'#2a1a0e',{stroke:false});
+  if(s.deadT>.7)txt(c,'Toque para jogar de novo',0,104,20,'#ff5a4e',{stroke:false});
+  c.restore();c.globalAlpha=1}
+}
+
+
+/* ---------------- TORRE BAMBA ---------------- */
+const BH=26,BASE=150,AMP=215;
+const Torre={key:'torre',title:['TORRE','BAMBA'],tc:['#fff','#ffcf3a'],unit:'andares',
+ init(auto){const s={blocks:[],debris:[],fx:[],pops:[],n:0,score:0,combo:0,cam:0,zoom:1,hue:R()*360,ph:0,spd:2.3,stars:[],clouds:[]};
+  s.blocks.push({x:-BASE/2,z:-BASE/2,w:BASE,d:BASE,y:-420,h:420,hue:s.hue,dk:1});
+  for(let i=0;i<70;i++)s.stars.push({x:R()*W,y:R()*1400,r:R()*1.6+.4,p:R()*TAU});
+  for(let i=0;i<14;i++)s.clouds.push({x:R()*W,y:120+i*170+R()*80,s:.6+R()*.7,v:(R()<.5?-1:1)*(6+R()*10)});
+  Torre.spawn(s);return s},
+ top:s=>s.blocks[s.blocks.length-1],
+ spawn(s){const p=Torre.top(s);s.axis=s.n%2?'z':'x';s.ph=R()<.5?Math.PI/2:-Math.PI/2;
+  s.cur={x:p.x,z:p.z,w:p.w,d:p.d,y:p.y+p.h,h:BH,hue:s.hue+(s.n+1)*8};s.tol=R()*R()*16},
+ off:s=>AMP*(2/Math.PI)*Math.asin(Math.sin(s.ph)),
+ down(s){if(!s.cur||s.dead)return;Torre.drop(s)},
+ drop(s){const p=Torre.top(s),c=s.cur,ax=s.axis,L=ax==='x'?'w':'d';let d=c[ax]-p[ax];
+  if(Math.abs(d)<5){c[ax]=p[ax];s.combo++;s.fx.push({b:{...c},t:0});
+   beep(392*Math.pow(2,Math.min(s.combo,14)/12),.18,'sine',.08);
+   if(s.combo>=3&&c[L]<BASE){const g=Math.min(10,BASE-c[L]);c[L]+=g;c[ax]-=g/2}
+   s.pops.push({t:0,txt:s.combo>1?'Perfeito x'+s.combo:'Perfeito!'})}
+  else{s.combo=0;const ov=c[L]-Math.abs(d),pc={...c,vy:0,rot:0};
+   if(ov<=0){pc.vy=0;s.debris.push(pc);s.cur=null;beep(120,.3,'square',.04);die(s,Torre,'Caiu tudo!');return}
+   if(d>0){pc[ax]=p[ax]+p[L];pc[L]=d;c[L]=ov}else{pc[L]=-d;c[ax]=p[ax];c[L]=ov}
+   s.debris.push(pc);beep(300+s.n*4,.08,'triangle',.06)}
+  s.blocks.push(c);s.n++;s.score=s.n;s.spd=Math.min(4.6,2.3+s.n*.06);Torre.spawn(s)},
+ step(s,dt){
+  if(s.cur&&!s.dead){const prev=Torre.off(s);s.ph+=dt*s.spd;const o=Torre.off(s);s.cur[s.axis]=Torre.top(s)[s.axis]+o;
+   if(s.auto&&Math.abs(o)<s.tol+1&&Math.abs(prev)>=Math.abs(o)&&!(s.mode==='play'&&s.n>60))Torre.drop(s)}
+  for(const d of s.debris){d.vy-=1100*dt;d.y+=d.vy*dt}
+  s.debris=s.debris.filter(d=>d.y>s.cam-900);
+  s.fx=s.fx.filter(f=>(f.t+=dt)<.6);s.pops=s.pops.filter(p=>(p.t+=dt)<1);
+  const over=s.dead&&!s.auto,topY=s.n*BH;
+  const zt=over?Math.min(1,380/(topY+520)):1;s.zoom=lerp(s.zoom,zt,Math.min(1,dt*3));
+  const ct=over?topY*.5:topY;s.cam=lerp(s.cam,ct,Math.min(1,dt*(over?3:7)));
+  for(const cl of s.clouds){cl.x+=cl.v*dt;if(cl.x<-90)cl.x=W+90;if(cl.x>W+90)cl.x=-90}},
+ P(s,x,z,y){const zm=s.zoom,by=s.dead&&!s.auto?390:395;return[W/2+(x-z)*.866*zm,by+((x+z)*.5-(y-s.cam))*zm]},
+ box(c,s,b,alpha,grow){const P=(x,z,y)=>Torre.P(s,x,z,y),e=grow||0;
+  const T=b.y+b.h,B=b.y,x0=b.x-e,x1=b.x+b.w+e,z0=b.z-e,z1=b.z+b.d+e,h=b.hue,S=b.dk?.35:1,Lx=b.dk?.55:1;
+  c.globalAlpha=alpha==null?1:alpha;
+  const poly=(pts,f)=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=f;c.fill()};
+  poly([P(x1,z0,T),P(x1,z1,T),P(x1,z1,B),P(x1,z0,B)],'hsl('+h+','+62*S+'%,'+47*Lx+'%)');
+  poly([P(x0,z1,T),P(x1,z1,T),P(x1,z1,B),P(x0,z1,B)],'hsl('+h+','+58*S+'%,'+36*Lx+'%)');
+  poly([P(x0,z0,T),P(x1,z0,T),P(x1,z1,T),P(x0,z1,T)],'hsl('+h+','+78*S+'%,'+64*Lx+'%)');
+  c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1.5;c.beginPath();const a=P(x0,z1,T),b2=P(x0,z0,T),d=P(x1,z0,T);c.moveTo(a[0],a[1]);c.lineTo(b2[0],b2[1]);c.lineTo(d[0],d[1]);c.stroke();
+  c.globalAlpha=1},
+ draw(c,s){
+  const h=s.hue+s.n*8,night=clamp((s.cam-500)/1400,0,1);
+  const g=c.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'hsl('+((h+200)%360)+','+lerp(70,55,night)+'%,'+lerp(62,14,night)+'%)');
+  g.addColorStop(1,'hsl('+((h+160)%360)+','+lerp(75,50,night)+'%,'+lerp(84,30,night)+'%)');
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+  if(night>0)for(const st of s.stars){const y=(st.y+s.cam*.15)%1400-380;if(y<0||y>H)continue;c.globalAlpha=night*(.5+.5*Math.sin(s.t*2+st.p));circ(c,st.x,y,st.r,'#fff')}
+  c.globalAlpha=1;
+  for(const cl of s.clouds){const y=H-(cl.y-s.cam*.45);if(y<-60||y>H+60)continue;c.globalAlpha=.55*(1-night*.6);
+   [[0,0,26],[24,6,20],[-24,6,18],[10,-12,18]].forEach(q=>circ(c,cl.x+q[0]*cl.s,y+q[1]*cl.s,q[2]*cl.s,'#fff'))}
+  c.globalAlpha=1;
+  const vis=s.blocks.filter(b=>{const p=Torre.P(s,b.x,b.z,b.y+b.h);return p[1]>-80&&Torre.P(s,b.x,b.z,b.y)[1]<H+500});
+  for(const b of vis)Torre.box(c,s,b);
+  for(const d of s.debris)Torre.box(c,s,d,clamp(1-(Torre.top(s).y-d.y)/500,0,1));
+  for(const f of s.fx){c.strokeStyle='rgba(255,255,255,'+(1-f.t/.6)+')';c.lineWidth=3;const b=f.b,T=b.y+b.h,e=6+f.t*60;
+   const pts=[[b.x-e,b.z-e],[b.x+b.w+e,b.z-e],[b.x+b.w+e,b.z+b.d+e],[b.x-e,b.z+b.d+e]].map(q=>Torre.P(s,q[0],q[1],T));
+   c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.stroke()}
+  if(s.cur)Torre.box(c,s,s.cur);
+  if(s.mode==='play'&&!(s.dead&&s.deadT>.35)){
+   txt(c,String(s.score),W/2,92,70,'#fff',{shadow:'#2a1a0e'});
+   const best=save.torre||0;if(best&&!s.auto)txt(c,'Recorde '+best,W/2,142,18,'#fff');
+   for(const p of s.pops){const a=1-p.t;c.globalAlpha=a;txt(c,p.txt,W/2,250-p.t*40,28+(p.t<.15?(.15-p.t)*80:0),'#ffcf3a');c.globalAlpha=1}}
+ }};
+
+
+  const G = Torre;
+  const game = { s: null };
+  function start(auto, mode) { game.s = G.init(auto); game.s.auto = auto; game.s.mode = mode || (auto ? 'menu' : 'play'); game.s.t = 0; game.s.dead = false; game.s.score = game.s.score || 0; }
+  function press(x, y) {
+    const s = game.s;
+    sound();
+    if (s.mode === 'menu') { if (G.menuTap && G.menuTap(s, x, y)) return; start(false); beep(660, .1); if (G.downOnStart) G.down(game.s, x, y); return; }
+    if (s.dead) { if (s.deadT > .7) { start(false); beep(660, .1); } return; }
+    if (G.down) G.down(s, x, y);
+  }
+  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  stage.addEventListener('pointerdown', e => { e.preventDefault(); stage.focus({ preventScroll: true }); try { stage.setPointerCapture(e.pointerId); } catch (_) {} const [x, y] = pt(e); press(x, y); });
+  stage.addEventListener('pointermove', e => { const s = game.s; if (s.mode === 'play' && !s.dead && G.move) { const [x, y] = pt(e); G.move(s, x, y, e.buttons > 0 || e.pointerType === 'touch'); } });
+  const up = () => { const s = game.s; if (s.mode === 'play' && G.up) G.up(s); };
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+
+  // teclado e alavanca do gabinete: Espaço, Enter e ▲ são o toque; na Bolinha as setas guiam
+  const held = new Set();
+  const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+  const steer = () => { const s = game.s; if (!G.keyDir || s.mode !== 'play' || s.dead) return; let dx = 0, dy = 0; held.forEach(c => { dx += DIRS[c][0]; dy += DIRS[c][1]; }); G.keyDir(s, dx, dy); };
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && e.target.closest && e.target.closest('button, a, input, select, textarea')) return;
+    const tap = e.code === 'Space' || e.code === 'Enter' || (!G.keyDir && (e.code === 'ArrowUp' || e.code === 'KeyW'));
+    if (G.keyDir && DIRS[e.code]) { e.preventDefault(); if (game.s.mode !== 'play' || game.s.dead) { if (!e.repeat) press(W / 2, H / 2); } held.add(e.code); steer(); return; }
+    if (tap) { e.preventDefault(); if (!e.repeat) press(W / 2, H / 2); }
+  });
+  addEventListener('keyup', e => { if (held.delete(e.code)) steer(); });
+  addEventListener('blur', () => { held.clear(); steer(); });
+
+  function layout() {}
+  function syncOverlay() {}
+  coarse.addEventListener('change', syncOverlay);
+  new ResizeObserver(layout).observe(fit);
+
+  function frame(now) {
+    const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+    const s = game.s;
+    s.t += dt; if (s.dead) s.deadT += dt;
+    if (s.auto && s.dead && s.deadT > 1.6) start(true, s.mode);
+    G.step(game.s, dt);
+    ctx.setTransform(cv.width / W, 0, 0, cv.width / W, 0, 0); ctx.globalAlpha = 1;
+    G.draw(ctx, game.s); overlay(ctx, game.s, G);
+    requestAnimationFrame(frame);
+  }
+
+  function boot(data) {
+    start(true);
+    last = performance.now();
+    requestAnimationFrame(frame);
+  }
+  window.claude?.hot?.snapshot?.(() => ({ st: game.s }));
+  window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+})();
+</script>
