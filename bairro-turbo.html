@@ -112,9 +112,16 @@ canvas { display: block; }
 .d-up { grid-area: 1 / 2; } .d-left { grid-area: 2 / 1; } .d-right { grid-area: 2 / 3; } .d-down { grid-area: 3 / 2; }
 .acts { display: flex; flex-direction: column; gap: 10px; }
 .acts button { padding: 16px 22px; font-size: 15px; }
+.joy { display: none; position: relative; width: 136px; height: 136px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle, rgba(255,255,255,.04), rgba(255,255,255,.12)); border: 2px solid var(--line); touch-action: none; user-select: none; -webkit-user-select: none; }
+.joy .knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+  background: var(--panel); border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line); pointer-events: none; }
+.joy.on .knob { border-color: var(--accent); }
 .touch-only { display: none; }
 @media (pointer: coarse) {
   .pad { display: flex; }
+  .pad .dpad { display: none; }
+  .pad .joy { display: block; }
   .touch-only { display: inline; }
   .mouse-only { display: none; }
 }
@@ -153,12 +160,13 @@ canvas { display: block; }
   <div class="controls">
     <p class="hint">
       <span class="mouse-only"><kbd>▲</kbd> anda e acelera · <kbd>▼</kbd> volta e dá ré · <kbd>◀</kbd> <kbd>▶</kbd> viram · <kbd>Espaço</kbd> entra e sai do carro · <kbd>F</kbd> atira · <kbd>Mouse</kbd> mira e clique atira (clique no jogo) · <kbd>H</kbd> buzina · <kbd>Esc</kbd> pausa</span>
-      <span class="touch-only">▲ anda e acelera, ▼ volta e dá ré, ◀ ▶ viram. Entrar pega o carro mais perto, Atirar usa a arma que você pegou no chão. Os círculos coloridos são missões.</span>
+      <span class="touch-only">Joystick: para cima anda e acelera, para baixo volta e dá ré, para os lados vira. Atirar mira sozinho em quem estiver mais perto. Entrar pega o carro mais perto, Atirar usa a arma que você pegou no chão. Os círculos coloridos são missões.</span>
     </p>
     <div class="actions">
       <button class="toggle" id="pauseBtn" type="button" hidden>Pausar</button>
     </div>
     <div class="pad" id="pad">
+      <div class="joy" id="joy" aria-label="Joystick: para cima anda, para baixo volta, para os lados vira"><div class="knob" id="knob"></div></div>
       <div class="dpad">
         <button class="d-up" type="button" tabindex="-1" data-k="up" aria-label="Para cima">▲</button>
         <button class="d-left" type="button" tabindex="-1" data-k="left" aria-label="Para a esquerda">◀&#xFE0E;</button>
@@ -400,6 +408,18 @@ canvas { display: block; }
     for (const f of [-hl * .6, 0, hl * .6]) { if (solidAt(x + ca * f + sa * hw, y + sa * f - ca * hw)) l++; if (solidAt(x + ca * f - sa * hw, y + sa * f + ca * hw)) r++; }
     return l > r ? 2 : r > l ? 3 : (c.v >= 0 ? 0 : 1);
   }
+  function runOver(p, c) {
+    const gi = st.gang.indexOf(p);
+    c.v *= .85;
+    if (gi >= 0) { knockOut(p); return; }
+    const i = st.peds.indexOf(p);
+    if (i < 0) return;
+    st.peds.splice(i, 1);
+    puff(p.x, p.y, true); beep('ko');
+    addHeat(.6);
+    st.runOvers = (st.runOvers || 0) + 1;
+    if (st.runOvers === 1) toast('Atropelou! A guarda vai ficar de olho.');
+  }
   function drive(c, thr, steer, dt, maxV) {
     const grass = T(Math.floor(c.x), Math.floor(c.y)) === GRASS;
     if (thr > 0) c.v += (c.v < 0 ? 16 : 7.5) * thr * dt;
@@ -413,7 +433,10 @@ canvas { display: block; }
     const tryAt = (x, y, a) => {
       if (carHitsWall(x, y, a)) return { wall: true };
       const o = carHitsCar(c, x, y, a); if (o) return { car: o };
-      const p = carHitsPed(x, y, a); if (p) return { ped: p };
+      const p = carHitsPed(x, y, a);
+      // o carro da Lia passa por cima: a pessoa voa longe e some numa nuvem (e a guarda não gosta)
+      if (p && p !== st.pl && c.drv === 'player' && Math.abs(c.v) > 1.5) { runOver(p, c); return null; }
+      if (p) return { ped: p };
       return null;
     };
     const hit = tryAt(nx, ny, na);
@@ -569,7 +592,7 @@ canvas { display: block; }
       if (Math.abs(c.v) < 2.2 || Math.abs(c.x - p.x) > 4 || Math.abs(c.y - p.y) > 4) continue;
       const ca = Math.cos(c.a), sa = Math.sin(c.a), rx = p.x - c.x, ry = p.y - c.y;
       const f = (rx * ca + ry * sa) * Math.sign(c.v), s = -rx * sa + ry * ca;
-      if (f > 0 && f < 1.5 + Math.abs(c.v) * .22 && Math.abs(s) < .9 && dodge(p, c)) {
+      if (p.sp > 1.25 && f > 0 && f < 1.5 + Math.abs(c.v) * .22 && Math.abs(s) < .9 && dodge(p, c)) {
         if (c.drv === 'player' && p.scareT <= 0) { p.scareT = 3; addHeat(.45); }
         return;
       }
@@ -721,6 +744,7 @@ canvas { display: block; }
     let turn = 0, go = 0;
     if (keys.has('left')) turn--; if (keys.has('right')) turn++;
     if (keys.has('up')) go++; if (keys.has('down')) go--;
+    turn = clamp(turn + joy.x, -1, 1); go = clamp(go - joy.y, -1, 1);
     if (aimMouse) {
       // com o mouse mirando, quem vira a Lia é o mouse: ◀ ▶ andam de lado
       pl.moving = !!(go || turn);
@@ -745,6 +769,7 @@ canvas { display: block; }
     let ix = 0, iy = 0;
     if (keys.has('left')) ix--; if (keys.has('right')) ix++;
     if (keys.has('up')) iy--; if (keys.has('down')) iy++;
+    ix = clamp(ix + joy.x, -1, 1); iy = clamp(iy + joy.y, -1, 1);
     // ▲ acelera, ▼ freia e dá ré, ◀ ▶ giram o carro só enquanto estão apertados.
     // Ao soltar, o carro segue na direção em que ficou: nada vira sozinho.
     const thr = -iy, steer = ix;
@@ -1010,7 +1035,14 @@ canvas { display: block; }
     const w = st.weapon, pl = st.pl;
     if (!w || st.pl.car || st.shotT > 0) return;
     if (w.ammo <= 0) { if (!st.emptyTip) { st.emptyTip = true; toast('Acabou a munição. Ache outra arma no chão.'); } beep('no'); st.shotT = .4; return; }
-    const W = WEAPONS[w.kind], a = aimFrom(pl.x, pl.y, pl.fa) + (Math.random() - .5) * W.spread * 2;
+    let base = aimFrom(pl.x, pl.y, pl.fa);
+    if (coarse.matches) {
+      // celular: mira sozinho em quem da gangue estiver mais perto e à vista, para qualquer lado
+      let best = null, bd = 16;
+      for (const m of st.gang) { const d = dist(m, pl); if (d < bd && canSee(pl, m)) { bd = d; best = m; } }
+      if (best) { base = Math.atan2(best.y - pl.y, best.x - pl.x); pl.fa = base; }
+    }
+    const W = WEAPONS[w.kind], a = base + (Math.random() - .5) * W.spread * 2;
     pl.fa += angDiff(a, pl.fa) * .5;
     fire('pl', pl.x, pl.y, a, 'pl', 1);
     w.ammo--; st.shotT = W.cool; st.flash = .06;
@@ -1248,7 +1280,7 @@ canvas { display: block; }
     if (!coarse.matches) toast('Clique no jogo para mirar com o mouse.');
     beep('start'); sync();
   }
-  function pause() { if (phase === 'play') { pausedFrom = phase; phase = 'paused'; keys.clear(); sync(); } freeMouse(); }
+  function pause() { if (phase === 'play') { pausedFrom = phase; phase = 'paused'; keys.clear(); sync(); } freeMouse(); joyEnd(); }
   // mira com o mouse (só no computador): clicar no jogo prende o mouse, mexer vira a Lia, clique atira
   let aimMouse = false;
   const freeMouse = () => { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); };
@@ -2300,6 +2332,27 @@ canvas { display: block; }
   });
   addEventListener('keyup', e => { const k = MOVE_KEYS[e.code]; if (k) keys.delete(k); if (e.code === 'KeyF' || e.code === 'KeyX') keys.delete('fire'); });
 
+  // joystick do celular: arrastar o polegar; quanto mais longe do meio, mais forte
+  const joyEl = $('joy'), knob = $('knob'), joy = { x: 0, y: 0, id: null };
+  const joyMove = e => {
+    const r = joyEl.getBoundingClientRect(), R = r.width * .36;
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; }
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    const dz = v => Math.abs(v) < .18 ? 0 : (v - Math.sign(v) * .18) / .82;
+    joy.x = dz(dx / R); joy.y = dz(dy / R);
+  };
+  const joyEnd = () => { joy.x = joy.y = 0; joy.id = null; knob.style.transform = ''; joyEl.classList.remove('on'); };
+  if (joyEl) {
+    joyEl.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (phase !== 'play') return;
+      joy.id = e.pointerId; joyEl.classList.add('on');
+      if (joyEl.setPointerCapture) joyEl.setPointerCapture(e.pointerId);
+      joyMove(e);
+    });
+    joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) joyMove(e); });
+    joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+  }
   document.querySelectorAll('#pad [data-k]').forEach(b => {
     const k = b.dataset.k;
     const up = () => { keys.delete(k); b.classList.remove('down'); };
@@ -2318,8 +2371,9 @@ canvas { display: block; }
 
   stage.addEventListener('mousedown', e => {
     if (phase !== 'play' || coarse.matches || e.button !== 0) return;
-    if (!aimMouse) { if (stage.requestPointerLock) stage.requestPointerLock(); return; }
-    e.preventDefault(); keys.add('fire');
+    // o primeiro clique já atira e também prende o mouse para mirar
+    if (!aimMouse && stage.requestPointerLock) stage.requestPointerLock();
+    e.preventDefault(); if (st.weapon && !st.pl.car) keys.add('fire');
   });
   document.addEventListener('mouseup', e => { if (e.button === 0) keys.delete('fire'); });
   document.addEventListener('mousemove', e => {
