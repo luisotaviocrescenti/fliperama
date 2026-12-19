@@ -21,14 +21,66 @@ body {
 .stage:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 canvas { display: block; width: 100%; height: auto; }
 .hint { margin: 0; text-align: center; font-size: 14px; opacity: .85; }
+/* celular: manche e botão de arrancada por cima da tela do jogo, meio transparentes, só durante a partida */
+.fit { position: relative; }
+.pad, .touch-only { display: none; }
+.pad {
+  position: absolute; inset: auto 0 0 0; justify-content: space-between; align-items: flex-end; padding: 14px;
+  pointer-events: none; transition: opacity .2s, visibility .2s;
+}
+.pad.off { opacity: 0; visibility: hidden; }
+.pad > * { pointer-events: auto; }
+.joy {
+  position: relative; flex: none; width: 112px; height: 112px; border-radius: 50%; opacity: .7;
+  background: radial-gradient(circle, rgba(255, 255, 255, .04) 0 38%, rgba(255, 255, 255, .18) 100%);
+  border: 2px solid rgba(255, 255, 255, .5); box-shadow: 0 0 0 1px rgba(0, 0, 0, .15);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.joy.on { opacity: .95; }
+.joy .knob {
+  position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+  background: rgba(255, 255, 255, .88); border: 2px solid #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .35); pointer-events: none; transition: transform .12s ease-out;
+}
+.joy.on .knob { transition: none; }
+.dash {
+  flex: none; width: 84px; height: 84px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; opacity: .7;
+  background: radial-gradient(circle at 38% 30%, #fff1ad, #ffcf3a 55%, #e0a400); color: #2a1a0e;
+  font: 15px/1 "Lilita One", system-ui, sans-serif; box-shadow: 0 5px 0 #a87800, 0 7px 12px rgba(0, 0, 0, .3);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.dash.down { opacity: .95; transform: translateY(3px); box-shadow: 0 2px 0 #a87800, 0 3px 6px rgba(0, 0, 0, .3); }
+.dash.wait { filter: saturate(.25) brightness(.75); }
+@media (pointer: coarse) {
+  .pad { display: flex; }
+  .touch-only { display: inline; }
+  .mouse-only { display: none; }
+  /* celular deitado a tela do jogo fica estreita demais para os controles por cima: manche à esquerda dela e arrancada à direita */
+  @media (orientation: landscape) and (max-height: 520px) {
+    body > .wrap { position: relative; display: grid; grid-template-columns: 124px calc((100vh - 24px) * 9 / 16) 124px; grid-template-areas: "l fit r"; justify-content: center; gap: 12px; max-width: none; }
+    body > .wrap .hint { display: none; }
+    body > .wrap .fit { grid-area: fit; position: static; }
+    body > .wrap .pad { inset: 0; align-items: center; padding: 0; }
+  }
+  /* no gabinete com o celular deitado vale o mesmo */
+  @container (max-height: 440px) and (min-width: 400px) {
+    .cab-game .wrap { position: relative; grid-template-columns: 124px minmax(0, 1fr) 124px; grid-template-areas: "l fit r"; gap: 12px; }
+    .cab-game .fit { position: static; }
+    .cab-game .pad { inset: 0; align-items: center; padding: 0; }
+  }
+}
 </style>
 <main class="wrap">
   <div class="fit" id="fit">
-    <div class="stage" id="stage" tabindex="0" aria-label="Bolinha Gulosa. Segure e arraste, ou use as setas, para guiar a bolinha. Toque duas vezes ou aperte Espaço para dar uma arrancada. A tecla M liga e desliga o som.">
+    <div class="stage" id="stage" tabindex="0" aria-label="Bolinha Gulosa. Segure e arraste, use as setas ou, no celular, o manche na tela para guiar a bolinha. Toque duas vezes, aperte Espaço ou o botão Arrancada para dar um impulso. A tecla M liga e desliga o som.">
       <canvas id="cv" width="720" height="1280" aria-hidden="true"></canvas>
     </div>
+    <div class="pad off" id="pad">
+      <div class="joy" id="joy" aria-hidden="true"><div class="knob" id="knob"></div></div>
+      <button class="dash" id="dash" type="button" tabindex="-1">Arrancada</button>
+    </div>
   </div>
-  <p class="hint"><b>Arraste</b> ou use as <b>setas</b> · <b>toque duplo</b> ou <b>Espaço</b> dá arrancada · coma as menores e fuja das bravas</p>
+  <p class="hint"><span class="mouse-only"><b>Arraste</b> ou use as <b>setas</b> · <b>toque duplo</b> ou <b>Espaço</b> dá arrancada</span><span class="touch-only">O <b>manche</b> guia a bolinha · <b>Arrancada</b> dá um impulso</span> · coma as menores e fuja das bravas</p>
 </main>
 <script>
 (() => {
@@ -203,6 +255,8 @@ const Gulosa={key:'gulosa',
  move(s,x,y,held){if(!held)return;const dx=x-W/2,dy=y-H/2,l=Math.hypot(dx,dy)||1;s.dir={x:dx/l,y:dy/l,m:Math.min(1,l/70)}},
  up(s){s.dir.m=0;if(s.t-s.downT<.22)s.tapEnd=s.t},downOnStart:1,
  keyDir(s,dx,dy){const l=Math.hypot(dx,dy)||1;s.dir={x:dx/l,y:dy/l,m:dx||dy?1:0}},
+ // manche do celular: x e y de -1 a 1; perto do meio a bolinha para, e quanto mais longe, mais rápido
+ stick(s,x,y){const l=Math.hypot(x,y);if(l<.15){s.dir={x:s.dir.x,y:s.dir.y,m:0};return}s.dir={x:x/l,y:y/l,m:Math.min(1,.3+.7*(l-.15)/.65)}},
  // arrancada: um impulso curto que gasta um pouquinho do tamanho
  action(s){const p=s.p;if(s.dead||p.cd>0)return;
   p.dash=.26;p.cd=.7;if(p.r>s.S*.85)p.r=Math.sqrt(p.r*p.r*.97);
@@ -558,7 +612,7 @@ const Gulosa={key:'gulosa',
   at.forEach((i,n)=>{const y=462+n*22;txt(c,MISSOES[i].t,22,y,12,'#fff7e2',{stroke:false,align:'left',font:SMALL(12)});star(c,W-48,y,6,'#ffcf3a');txt(c,'+'+MISSOES[i].e,W-30,y+1,14,'#ffd23f',{stroke:false})});
   const pz=1+Math.sin(t*5)*.05;c.save();c.translate(W/2,H-50);c.scale(pz,pz);
   rr(c,-110,-26,220,52,26);c.fillStyle='#2a1a0e';c.fill();rr(c,-110,-30,220,52,26);c.fillStyle='#fff';c.fill();
-  txt(c,'Toque e arraste',0,-4,23,'#2a1a0e',{stroke:false});c.restore()},
+  txt(c,'Toque para jogar',0,-4,23,'#2a1a0e',{stroke:false});c.restore()},
  card(c,s){const a=clamp((s.deadT-.35)*3,0,1),e=1-Math.pow(1-a,3),win=s.run.venceu,f=SMALL(14);
   c.fillStyle='rgba(20,10,4,'+(.5*a)+')';c.fillRect(0,0,W,H);
   c.save();c.translate(W/2,318+(1-e)*60);c.globalAlpha=a;
@@ -591,11 +645,43 @@ Gulosa.key=nivel().key;
     if (G.down) G.down(s, x, y);
   }
   const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
-  // o primeiro dedo guia; um segundo dedo na tela dá a arrancada
+  // manche do celular, por cima da tela e só durante a partida: arrastar o polegar guia a bolinha
+  const padEl = $('pad'), joyEl = $('joy'), knob = $('knob'), dashEl = $('dash');
+  let joyId = null, dashWait = false, padOn = false;
+  const joyMove = e => {
+    const r = joyEl.getBoundingClientRect(), R = r.width * .36;
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; }
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    const s = game.s; if (s.mode === 'play' && !s.dead) G.stick(s, dx / R, dy / R);
+  };
+  const joyEnd = e => {
+    if (e && e.pointerId !== joyId) return;
+    joyId = null; knob.style.transform = ''; joyEl.classList.remove('on');
+    const s = game.s; if (s.mode === 'play') G.stick(s, 0, 0);
+  };
+  joyEl.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const s = game.s; if (s.mode !== 'play' || s.dead) press(W / 2, H / 2, true); else sound();
+    joyId = e.pointerId; joyEl.classList.add('on'); try { joyEl.setPointerCapture(e.pointerId); } catch (_) {}
+    joyMove(e);
+  });
+  joyEl.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
+  joyEl.addEventListener('pointerup', joyEnd);
+  joyEl.addEventListener('pointercancel', joyEnd);
+  // botão Arrancada ao lado do manche (no menu e no fim de jogo ele também começa a partida)
+  dashEl.addEventListener('pointerdown', e => {
+    e.preventDefault(); dashEl.classList.add('down');
+    const s = game.s; if (s.mode === 'play' && !s.dead) { sound(); G.action(s); } else press(W / 2, H / 2, true);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => dashEl.addEventListener(t, () => dashEl.classList.remove('down')));
+
+  // o primeiro dedo guia; um segundo dedo na tela (ou tocar na tela segurando o manche) dá a arrancada
   let prim = null;
   stage.addEventListener('pointerdown', e => {
     e.preventDefault(); stage.focus({ preventScroll: true }); try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     const [x, y] = pt(e), s = game.s;
+    if (joyId !== null && s.mode === 'play' && !s.dead) { sound(); if (!G.somTap(s, x, y)) G.action(s); return; }
     if (prim !== null && prim !== e.pointerId && s.mode === 'play' && !s.dead) { G.action(s); return; }
     prim = e.pointerId; press(x, y);
   });
@@ -632,6 +718,11 @@ Gulosa.key=nivel().key;
     if (s.auto && s.dead && s.deadT > 1.6) start(true, s.mode);
     G.step(game.s, dt);
     music(game.s);
+    // manche e Arrancada aparecem só com a partida rolando (no menu e no fim de jogo eles cobririam os botões desenhados);
+    // o botão Arrancada fica apagado enquanto a arrancada recarrega
+    const on = s.mode === 'play' && !s.dead, wait = on && s.p.cd > 0;
+    if (on !== padOn) { padOn = on; padEl.classList.toggle('off', !on); if (!on) joyEnd(); }
+    if (wait !== dashWait) { dashWait = wait; dashEl.classList.toggle('wait', wait); }
     ctx.setTransform(cv.width / W, 0, 0, cv.width / W, 0, 0); ctx.globalAlpha = 1;
     G.draw(ctx, game.s); overlay(ctx, game.s, G);
     requestAnimationFrame(frame);

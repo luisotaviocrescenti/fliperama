@@ -49,7 +49,7 @@ h1 { margin: 0; font: 400 clamp(30px, 4.4vw, 46px)/.95 var(--font-display); lett
 .stat .v.small { font: 700 16px/26px var(--font-ui); white-space: nowrap; }
 .stat .v.alert { color: #fff; background: #d23b3b; border-radius: 999px; padding-inline: 10px; align-self: flex-start; }
 
-.fit { display: flex; justify-content: center; min-width: 0; width: 100%; }
+.fit { position: relative; display: flex; justify-content: center; min-width: 0; width: 100%; }
 .stage {
   position: relative; line-height: 0; border-radius: 14px; overflow: hidden;
   box-shadow: 0 22px 44px -22px var(--shadow), 0 0 0 1px var(--line);
@@ -102,6 +102,10 @@ canvas { display: block; }
 }
 .toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pad { display: none; flex-basis: 100%; justify-content: space-between; align-items: center; gap: 16px; }
+/* no celular o manche e os botões ficam por cima da cidade, meio transparentes, e só aparecem durante a partida */
+.fit > .pad { position: absolute; inset: auto 0 0 0; align-items: flex-end; padding: 12px; pointer-events: none; transition: opacity .2s, visibility .2s; }
+.fit > .pad.off { opacity: 0; visibility: hidden; }
+.fit > .pad > * { pointer-events: auto; }
 .dpad { display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 52px); gap: 6px; }
 .pad button {
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
@@ -122,6 +126,16 @@ canvas { display: block; }
   .pad { display: flex; }
   .pad .dpad { display: none; }
   .pad .joy { display: block; }
+  .pad .joy { width: 124px; height: 124px; opacity: .75; background: radial-gradient(circle, rgba(255, 255, 255, .04), rgba(255, 255, 255, .16)); border-color: rgba(255, 255, 255, .5); }
+  .pad .joy.on { opacity: .95; }
+  .pad .joy .knob { width: 54px; height: 54px; margin: -27px 0 0 -27px; background: rgba(255, 255, 255, .85); border-color: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .35); }
+  .pad .acts { gap: 8px; }
+  .pad .acts button {
+    padding: 12px 18px; color: #fff; background: rgba(12, 16, 22, .42); border-color: rgba(255, 255, 255, .4); box-shadow: none;
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); text-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+  }
+  .pad .acts button.go { background: rgba(255, 138, 31, .78); border-color: rgba(255, 190, 120, .9); color: var(--accent-ink); text-shadow: none; }
+  .pad .acts button.down { background: rgba(255, 255, 255, .35); }
   .touch-only { display: inline; }
   .mouse-only { display: none; }
 }
@@ -150,22 +164,12 @@ canvas { display: block; }
   </header>
 
   <div class="fit" id="fit">
-    <div class="stage" id="stage" tabindex="0" aria-label="Cidade do jogo em 3D. Seta para cima anda ou acelera, para baixo volta ou dá ré, para os lados vira. Espaço entra e sai dos carros e H buzina.">
+    <div class="stage" id="stage" data-fill tabindex="0" aria-label="Cidade do jogo em 3D. Seta para cima anda ou acelera, para baixo volta ou dá ré, para os lados vira. Espaço entra e sai dos carros e H buzina.">
       <canvas id="gl" aria-hidden="true"></canvas>
       <canvas id="cv" class="hud2d" aria-hidden="true"></canvas>
       <div class="overlay" id="overlay"></div>
     </div>
-  </div>
-
-  <div class="controls">
-    <p class="hint">
-      <span class="mouse-only"><kbd>▲</kbd> anda e acelera · <kbd>▼</kbd> volta e dá ré · <kbd>◀</kbd> <kbd>▶</kbd> viram · <kbd>Espaço</kbd> entra e sai do carro · <kbd>F</kbd> atira · <kbd>Mouse</kbd> mira e clique atira (clique no jogo) · <kbd>H</kbd> buzina · <kbd>Esc</kbd> pausa</span>
-      <span class="touch-only">Joystick: para cima anda e acelera, para baixo volta e dá ré, para os lados vira. Atirar mira sozinho em quem estiver mais perto. Entrar pega o carro mais perto, Atirar usa a arma que você pegou no chão. Os círculos coloridos são missões.</span>
-    </p>
-    <div class="actions">
-      <button class="toggle" id="pauseBtn" type="button" hidden>Pausar</button>
-    </div>
-    <div class="pad" id="pad">
+    <div class="pad off" id="pad">
       <div class="joy" id="joy" aria-label="Joystick: para cima anda, para baixo volta, para os lados vira"><div class="knob" id="knob"></div></div>
       <div class="dpad">
         <button class="d-up" type="button" tabindex="-1" data-k="up" aria-label="Para cima">▲</button>
@@ -178,6 +182,16 @@ canvas { display: block; }
         <button type="button" tabindex="-1" data-a="fire">Atirar</button>
         <button type="button" tabindex="-1" data-a="horn">Buzina</button>
       </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <p class="hint">
+      <span class="mouse-only"><kbd>▲</kbd> anda e acelera · <kbd>▼</kbd> volta e dá ré · <kbd>◀</kbd> <kbd>▶</kbd> viram · <kbd>Espaço</kbd> entra e sai do carro · <kbd>F</kbd> atira · <kbd>Mouse</kbd> mira e clique atira (clique no jogo) · <kbd>H</kbd> buzina · <kbd>Esc</kbd> pausa</span>
+      <span class="touch-only">Joystick: para cima anda e acelera, para baixo volta e dá ré, para os lados vira. Atirar mira sozinho em quem estiver mais perto. Entrar pega o carro mais perto, Atirar usa a arma que você pegou no chão. Os círculos coloridos são missões.</span>
+    </p>
+    <div class="actions">
+      <button class="toggle" id="pauseBtn" type="button" hidden>Pausar</button>
     </div>
   </div>
 </main>
@@ -1890,7 +1904,9 @@ canvas { display: block; }
     if (!w || !st) return;
     // celular em pé: a janela da cidade fica mais alta
     const tall = innerHeight > innerWidth && innerWidth < 700;
-    const cw = Math.round(w * dpr), ch = Math.round(cw * (tall ? .95 : .58));
+    // no Fliperama, no celular, o gabinete dá uma altura para a área (fit.style.height) e a cidade ocupa a tela toda
+    const fh = fit.style.height ? fit.clientHeight : 0;
+    const cw = Math.round(w * dpr), ch = Math.round(cw * (fh ? Math.min(1.35, Math.max(.36, fh / w)) : tall ? .95 : .58));
     if (cw === cv.width && ch === cv.height) return;
     cv.width = cvg.width = cw; cv.height = cvg.height = ch;
     cv.style.width = cvg.style.width = w + 'px'; cv.style.height = cvg.style.height = ch / dpr + 'px';
@@ -2226,6 +2242,9 @@ canvas { display: block; }
   const btn = (act, label, cls) => '<button type="button" class="btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-fk="' + act + '">' + label + '</button>';
   function sync() {
     pauseBtn.hidden = !(phase === 'play' || phase === 'paused');
+    // manche e botões só aparecem com a partida rolando; fora dela o manche é solto
+    $('pad').classList.toggle('off', phase !== 'play');
+    if (phase !== 'play') joyEnd();
     pauseBtn.textContent = phase === 'paused' ? 'Continuar' : 'Pausar';
     if (st) syncLive();
     syncOverlay();

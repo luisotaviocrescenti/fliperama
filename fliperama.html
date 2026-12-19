@@ -26,8 +26,10 @@
   --cab-font-ui: "Atkinson Hyperlegible", system-ui, sans-serif;
   color-scheme: dark;
 }
-html, body { height: 100%; }
+html, body { height: 100%; overscroll-behavior: none; }
 @supports (height: 100dvh) { body { height: 100dvh; } }
+/* toque duplo não dá zoom (no iPhone o user-scalable=no não basta) */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0; box-sizing: border-box; color: var(--cab-phos); font-family: var(--cab-font-ui);
   background: radial-gradient(ellipse at 50% 35%, rgba(14, 11, 20, 0) 25%, rgba(6, 5, 9, .82) 100%), var(--cab-carpet, none), var(--cab-room);
@@ -238,7 +240,7 @@ body {
   .cab-game .stat .v.small { font-size: 14px; line-height: 21px; }
 }
 /* tela baixa e larga (celular deitado): controles de toque e painel de status do lado da área do jogo */
-@container (max-height: 440px) and (min-width: 480px) {
+@container (max-height: 440px) and (min-width: 400px) {
   .cab-game .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top top" "fit side"; gap: 8px 12px; align-items: center; }
   .cab-game .top { grid-area: top; }
   .cab-game .fit { grid-area: fit; }
@@ -366,7 +368,7 @@ body {
   .cab-ball, .cab.is-playing .cab-ball { width: 38px; height: 38px; margin: -25px 0 0 -19px; }
   .cab-dir, .cab.is-playing .cab-dir { width: 30px; height: 30px; font-size: 10px; }
   .cab:not(.is-playing) .cab-decal { display: none; }
-  .cab-decal, .cab-decal.is-hint { grid-area: decal; align-self: start; padding: 6px 8px 0; text-align: left; font-size: 11px; line-height: 1.5; letter-spacing: .04em; overflow: hidden; }
+  .cab-decal, .cab-decal.is-hint { grid-area: decal; align-self: stretch; min-height: 0; padding: 6px 8px 0; text-align: left; font-size: 11px; line-height: 1.5; letter-spacing: .04em; overflow: hidden; }
   .cab-btns { grid-area: btns; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 22px; }
   .cab-cap, .cab.is-playing .cab-cap { width: 52px; height: 52px; }
   .cab-exit .cab-cap, .cab.is-playing .cab-exit .cab-cap { width: 40px; height: 40px; }
@@ -935,7 +937,7 @@ h1 { margin: 0; font: 400 clamp(30px, 4.4vw, 46px)/.95 var(--font-display); lett
 .stat .v.small { font: 700 16px/26px var(--font-ui); white-space: nowrap; }
 .stat .v.alert { color: #fff; background: #d23b3b; border-radius: 999px; padding-inline: 10px; align-self: flex-start; }
 
-.fit { display: flex; justify-content: center; min-width: 0; width: 100%; }
+.fit { position: relative; display: flex; justify-content: center; min-width: 0; width: 100%; }
 .stage {
   position: relative; line-height: 0; border-radius: 14px; overflow: hidden;
   box-shadow: 0 22px 44px -22px var(--shadow), 0 0 0 1px var(--line);
@@ -988,6 +990,10 @@ canvas { display: block; }
 }
 .toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pad { display: none; flex-basis: 100%; justify-content: space-between; align-items: center; gap: 16px; }
+/* no celular o manche e os botões ficam por cima da cidade, meio transparentes, e só aparecem durante a partida */
+.fit > .pad { position: absolute; inset: auto 0 0 0; align-items: flex-end; padding: 12px; pointer-events: none; transition: opacity .2s, visibility .2s; }
+.fit > .pad.off { opacity: 0; visibility: hidden; }
+.fit > .pad > * { pointer-events: auto; }
 .dpad { display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 52px); gap: 6px; }
 .pad button {
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
@@ -1008,6 +1014,16 @@ canvas { display: block; }
   .pad { display: flex; }
   .pad .dpad { display: none; }
   .pad .joy { display: block; }
+  .pad .joy { width: 124px; height: 124px; opacity: .75; background: radial-gradient(circle, rgba(255, 255, 255, .04), rgba(255, 255, 255, .16)); border-color: rgba(255, 255, 255, .5); }
+  .pad .joy.on { opacity: .95; }
+  .pad .joy .knob { width: 54px; height: 54px; margin: -27px 0 0 -27px; background: rgba(255, 255, 255, .85); border-color: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .35); }
+  .pad .acts { gap: 8px; }
+  .pad .acts button {
+    padding: 12px 18px; color: #fff; background: rgba(12, 16, 22, .42); border-color: rgba(255, 255, 255, .4); box-shadow: none;
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); text-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+  }
+  .pad .acts button.go { background: rgba(255, 138, 31, .78); border-color: rgba(255, 190, 120, .9); color: var(--accent-ink); text-shadow: none; }
+  .pad .acts button.down { background: rgba(255, 255, 255, .35); }
   .touch-only { display: inline; }
   .mouse-only { display: none; }
 }
@@ -1035,22 +1051,12 @@ canvas { display: block; }
   </header>
 
   <div class="fit" id="fit">
-    <div class="stage" id="stage" tabindex="0" aria-label="Cidade do jogo em 3D. Seta para cima anda ou acelera, para baixo volta ou dá ré, para os lados vira. Espaço entra e sai dos carros e H buzina.">
+    <div class="stage" id="stage" data-fill tabindex="0" aria-label="Cidade do jogo em 3D. Seta para cima anda ou acelera, para baixo volta ou dá ré, para os lados vira. Espaço entra e sai dos carros e H buzina.">
       <canvas id="gl" aria-hidden="true"></canvas>
       <canvas id="cv" class="hud2d" aria-hidden="true"></canvas>
       <div class="overlay" id="overlay"></div>
     </div>
-  </div>
-
-  <div class="controls">
-    <p class="hint">
-      <span class="mouse-only"><kbd>▲</kbd> anda e acelera · <kbd>▼</kbd> volta e dá ré · <kbd>◀</kbd> <kbd>▶</kbd> viram · <kbd>Espaço</kbd> entra e sai do carro · <kbd>F</kbd> atira · <kbd>Mouse</kbd> mira e clique atira (clique no jogo) · <kbd>H</kbd> buzina · <kbd>Esc</kbd> pausa</span>
-      <span class="touch-only">Joystick: para cima anda e acelera, para baixo volta e dá ré, para os lados vira. Atirar mira sozinho em quem estiver mais perto. Entrar pega o carro mais perto, Atirar usa a arma que você pegou no chão. Os círculos coloridos são missões.</span>
-    </p>
-    <div class="actions">
-      <button class="toggle" id="pauseBtn" type="button" hidden>Pausar</button>
-    </div>
-    <div class="pad" id="pad">
+    <div class="pad off" id="pad">
       <div class="joy" id="joy" aria-label="Joystick: para cima anda, para baixo volta, para os lados vira"><div class="knob" id="knob"></div></div>
       <div class="dpad">
         <button class="d-up" type="button" tabindex="-1" data-k="up" aria-label="Para cima">▲</button>
@@ -1063,6 +1069,16 @@ canvas { display: block; }
         <button type="button" tabindex="-1" data-a="fire">Atirar</button>
         <button type="button" tabindex="-1" data-a="horn">Buzina</button>
       </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <p class="hint">
+      <span class="mouse-only"><kbd>▲</kbd> anda e acelera · <kbd>▼</kbd> volta e dá ré · <kbd>◀</kbd> <kbd>▶</kbd> viram · <kbd>Espaço</kbd> entra e sai do carro · <kbd>F</kbd> atira · <kbd>Mouse</kbd> mira e clique atira (clique no jogo) · <kbd>H</kbd> buzina · <kbd>Esc</kbd> pausa</span>
+      <span class="touch-only">Joystick: para cima anda e acelera, para baixo volta e dá ré, para os lados vira. Atirar mira sozinho em quem estiver mais perto. Entrar pega o carro mais perto, Atirar usa a arma que você pegou no chão. Os círculos coloridos são missões.</span>
+    </p>
+    <div class="actions">
+      <button class="toggle" id="pauseBtn" type="button" hidden>Pausar</button>
     </div>
   </div>
 </main></template>
@@ -1138,14 +1154,66 @@ canvas { display: block; width: 100%; height: auto; }
 .stage:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 canvas { display: block; width: 100%; height: auto; }
 .hint { margin: 0; text-align: center; font-size: 14px; opacity: .85; }
+/* celular: manche e botão de arrancada por cima da tela do jogo, meio transparentes, só durante a partida */
+.fit { position: relative; }
+.pad, .touch-only { display: none; }
+.pad {
+  position: absolute; inset: auto 0 0 0; justify-content: space-between; align-items: flex-end; padding: 14px;
+  pointer-events: none; transition: opacity .2s, visibility .2s;
+}
+.pad.off { opacity: 0; visibility: hidden; }
+.pad > * { pointer-events: auto; }
+.joy {
+  position: relative; flex: none; width: 112px; height: 112px; border-radius: 50%; opacity: .7;
+  background: radial-gradient(circle, rgba(255, 255, 255, .04) 0 38%, rgba(255, 255, 255, .18) 100%);
+  border: 2px solid rgba(255, 255, 255, .5); box-shadow: 0 0 0 1px rgba(0, 0, 0, .15);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.joy.on { opacity: .95; }
+.joy .knob {
+  position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+  background: rgba(255, 255, 255, .88); border: 2px solid #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .35); pointer-events: none; transition: transform .12s ease-out;
+}
+.joy.on .knob { transition: none; }
+.dash {
+  flex: none; width: 84px; height: 84px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; opacity: .7;
+  background: radial-gradient(circle at 38% 30%, #fff1ad, #ffcf3a 55%, #e0a400); color: #2a1a0e;
+  font: 15px/1 "Lilita One", system-ui, sans-serif; box-shadow: 0 5px 0 #a87800, 0 7px 12px rgba(0, 0, 0, .3);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.dash.down { opacity: .95; transform: translateY(3px); box-shadow: 0 2px 0 #a87800, 0 3px 6px rgba(0, 0, 0, .3); }
+.dash.wait { filter: saturate(.25) brightness(.75); }
+@media (pointer: coarse) {
+  .pad { display: flex; }
+  .touch-only { display: inline; }
+  .mouse-only { display: none; }
+  /* celular deitado a tela do jogo fica estreita demais para os controles por cima: manche à esquerda dela e arrancada à direita */
+  @media (orientation: landscape) and (max-height: 520px) {
+    body > .wrap { position: relative; display: grid; grid-template-columns: 124px calc((100vh - 24px) * 9 / 16) 124px; grid-template-areas: "l fit r"; justify-content: center; gap: 12px; max-width: none; }
+    body > .wrap .hint { display: none; }
+    body > .wrap .fit { grid-area: fit; position: static; }
+    body > .wrap .pad { inset: 0; align-items: center; padding: 0; }
+  }
+  /* no gabinete com o celular deitado vale o mesmo */
+  @container (max-height: 440px) and (min-width: 400px) {
+    .cab-game .wrap { position: relative; grid-template-columns: 124px minmax(0, 1fr) 124px; grid-template-areas: "l fit r"; gap: 12px; }
+    .cab-game .fit { position: static; }
+    .cab-game .pad { inset: 0; align-items: center; padding: 0; }
+  }
+}
 </style></template>
 <template id="html-bolinha-gulosa"><main class="wrap">
   <div class="fit" id="fit">
-    <div class="stage" id="stage" tabindex="0" aria-label="Bolinha Gulosa. Segure e arraste, ou use as setas, para guiar a bolinha. Toque duas vezes ou aperte Espaço para dar uma arrancada. A tecla M liga e desliga o som.">
+    <div class="stage" id="stage" tabindex="0" aria-label="Bolinha Gulosa. Segure e arraste, use as setas ou, no celular, o manche na tela para guiar a bolinha. Toque duas vezes, aperte Espaço ou o botão Arrancada para dar um impulso. A tecla M liga e desliga o som.">
       <canvas id="cv" width="720" height="1280" aria-hidden="true"></canvas>
     </div>
+    <div class="pad off" id="pad">
+      <div class="joy" id="joy" aria-hidden="true"><div class="knob" id="knob"></div></div>
+      <button class="dash" id="dash" type="button" tabindex="-1">Arrancada</button>
+    </div>
   </div>
-  <p class="hint"><b>Arraste</b> ou use as <b>setas</b> · <b>toque duplo</b> ou <b>Espaço</b> dá arrancada · coma as menores e fuja das bravas</p>
+  <p class="hint"><span class="mouse-only"><b>Arraste</b> ou use as <b>setas</b> · <b>toque duplo</b> ou <b>Espaço</b> dá arrancada</span><span class="touch-only">O <b>manche</b> guia a bolinha · <b>Arrancada</b> dá um impulso</span> · coma as menores e fuja das bravas</p>
 </main></template>
 <script>
 function mountCobrinha(data) {
@@ -6818,7 +6886,9 @@ function mountBairroTurbo(data) {
     if (!w || !st) return;
     // celular em pé: a janela da cidade fica mais alta
     const tall = innerHeight > innerWidth && innerWidth < 700;
-    const cw = Math.round(w * dpr), ch = Math.round(cw * (tall ? .95 : .58));
+    // no Fliperama, no celular, o gabinete dá uma altura para a área (fit.style.height) e a cidade ocupa a tela toda
+    const fh = fit.style.height ? fit.clientHeight : 0;
+    const cw = Math.round(w * dpr), ch = Math.round(cw * (fh ? Math.min(1.35, Math.max(.36, fh / w)) : tall ? .95 : .58));
     if (cw === cv.width && ch === cv.height) return;
     cv.width = cvg.width = cw; cv.height = cvg.height = ch;
     cv.style.width = cvg.style.width = w + 'px'; cv.style.height = cvg.style.height = ch / dpr + 'px';
@@ -7154,6 +7224,9 @@ function mountBairroTurbo(data) {
   const btn = (act, label, cls) => '<button type="button" class="btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-fk="' + act + '">' + label + '</button>';
   function sync() {
     pauseBtn.hidden = !(phase === 'play' || phase === 'paused');
+    // manche e botões só aparecem com a partida rolando; fora dela o manche é solto
+    $('pad').classList.toggle('off', phase !== 'play');
+    if (phase !== 'play') joyEnd();
     pauseBtn.textContent = phase === 'paused' ? 'Continuar' : 'Pausar';
     if (st) syncLive();
     syncOverlay();
@@ -7914,6 +7987,8 @@ const Gulosa={key:'gulosa',
  move(s,x,y,held){if(!held)return;const dx=x-W/2,dy=y-H/2,l=Math.hypot(dx,dy)||1;s.dir={x:dx/l,y:dy/l,m:Math.min(1,l/70)}},
  up(s){s.dir.m=0;if(s.t-s.downT<.22)s.tapEnd=s.t},downOnStart:1,
  keyDir(s,dx,dy){const l=Math.hypot(dx,dy)||1;s.dir={x:dx/l,y:dy/l,m:dx||dy?1:0}},
+ // manche do celular: x e y de -1 a 1; perto do meio a bolinha para, e quanto mais longe, mais rápido
+ stick(s,x,y){const l=Math.hypot(x,y);if(l<.15){s.dir={x:s.dir.x,y:s.dir.y,m:0};return}s.dir={x:x/l,y:y/l,m:Math.min(1,.3+.7*(l-.15)/.65)}},
  // arrancada: um impulso curto que gasta um pouquinho do tamanho
  action(s){const p=s.p;if(s.dead||p.cd>0)return;
   p.dash=.26;p.cd=.7;if(p.r>s.S*.85)p.r=Math.sqrt(p.r*p.r*.97);
@@ -8269,7 +8344,7 @@ const Gulosa={key:'gulosa',
   at.forEach((i,n)=>{const y=462+n*22;txt(c,MISSOES[i].t,22,y,12,'#fff7e2',{stroke:false,align:'left',font:SMALL(12)});star(c,W-48,y,6,'#ffcf3a');txt(c,'+'+MISSOES[i].e,W-30,y+1,14,'#ffd23f',{stroke:false})});
   const pz=1+Math.sin(t*5)*.05;c.save();c.translate(W/2,H-50);c.scale(pz,pz);
   rr(c,-110,-26,220,52,26);c.fillStyle='#2a1a0e';c.fill();rr(c,-110,-30,220,52,26);c.fillStyle='#fff';c.fill();
-  txt(c,'Toque e arraste',0,-4,23,'#2a1a0e',{stroke:false});c.restore()},
+  txt(c,'Toque para jogar',0,-4,23,'#2a1a0e',{stroke:false});c.restore()},
  card(c,s){const a=clamp((s.deadT-.35)*3,0,1),e=1-Math.pow(1-a,3),win=s.run.venceu,f=SMALL(14);
   c.fillStyle='rgba(20,10,4,'+(.5*a)+')';c.fillRect(0,0,W,H);
   c.save();c.translate(W/2,318+(1-e)*60);c.globalAlpha=a;
@@ -8302,11 +8377,43 @@ Gulosa.key=nivel().key;
     if (G.down) G.down(s, x, y);
   }
   const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
-  // o primeiro dedo guia; um segundo dedo na tela dá a arrancada
+  // manche do celular, por cima da tela e só durante a partida: arrastar o polegar guia a bolinha
+  const padEl = $('pad'), joyEl = $('joy'), knob = $('knob'), dashEl = $('dash');
+  let joyId = null, dashWait = false, padOn = false;
+  const joyMove = e => {
+    const r = joyEl.getBoundingClientRect(), R = r.width * .36;
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; }
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    const s = game.s; if (s.mode === 'play' && !s.dead) G.stick(s, dx / R, dy / R);
+  };
+  const joyEnd = e => {
+    if (e && e.pointerId !== joyId) return;
+    joyId = null; knob.style.transform = ''; joyEl.classList.remove('on');
+    const s = game.s; if (s.mode === 'play') G.stick(s, 0, 0);
+  };
+  joyEl.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const s = game.s; if (s.mode !== 'play' || s.dead) press(W / 2, H / 2, true); else sound();
+    joyId = e.pointerId; joyEl.classList.add('on'); try { joyEl.setPointerCapture(e.pointerId); } catch (_) {}
+    joyMove(e);
+  });
+  joyEl.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
+  joyEl.addEventListener('pointerup', joyEnd);
+  joyEl.addEventListener('pointercancel', joyEnd);
+  // botão Arrancada ao lado do manche (no menu e no fim de jogo ele também começa a partida)
+  dashEl.addEventListener('pointerdown', e => {
+    e.preventDefault(); dashEl.classList.add('down');
+    const s = game.s; if (s.mode === 'play' && !s.dead) { sound(); G.action(s); } else press(W / 2, H / 2, true);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => dashEl.addEventListener(t, () => dashEl.classList.remove('down')));
+
+  // o primeiro dedo guia; um segundo dedo na tela (ou tocar na tela segurando o manche) dá a arrancada
   let prim = null;
   stage.addEventListener('pointerdown', e => {
     e.preventDefault(); stage.focus({ preventScroll: true }); try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     const [x, y] = pt(e), s = game.s;
+    if (joyId !== null && s.mode === 'play' && !s.dead) { sound(); if (!G.somTap(s, x, y)) G.action(s); return; }
     if (prim !== null && prim !== e.pointerId && s.mode === 'play' && !s.dead) { G.action(s); return; }
     prim = e.pointerId; press(x, y);
   });
@@ -8344,6 +8451,11 @@ Gulosa.key=nivel().key;
     if (s.auto && s.dead && s.deadT > 1.6) start(true, s.mode);
     G.step(game.s, dt);
     music(game.s);
+    // manche e Arrancada aparecem só com a partida rolando (no menu e no fim de jogo eles cobririam os botões desenhados);
+    // o botão Arrancada fica apagado enquanto a arrancada recarrega
+    const on = s.mode === 'play' && !s.dead, wait = on && s.p.cd > 0;
+    if (on !== padOn) { padOn = on; padEl.classList.toggle('off', !on); if (!on) joyEnd(); }
+    if (wait !== dashWait) { dashWait = wait; dashEl.classList.toggle('wait', wait); }
     ctx.setTransform(cv.width / W, 0, 0, cv.width / W, 0, 0); ctx.globalAlpha = 1;
     G.draw(ctx, game.s); overlay(ctx, game.s, G);
     requestAnimationFrame(frame);
@@ -8825,20 +8937,59 @@ function exit() { if (current) { const id = current.id; blip([784, 523]); crt(()
 function fitGame() {
   if (!current) return;
   const game = view.firstElementChild, wrap = game && game.querySelector('.wrap'), stage = wrap && wrap.querySelector('.stage');
-  if (!stage || !stage.offsetHeight) return;
+  if (!stage) return;
   const cs = getComputedStyle(game), ws = getComputedStyle(wrap), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  const top = wrap.querySelector('.top'), cv = stage.querySelector('canvas');
-  // em grade (celular deitado) a área do jogo pode ter a altura toda da linha, mesmo que os controles do lado sejam mais altos
-  const stageH = ws.display === 'grid'
-    ? view.clientHeight - pad - (top ? top.offsetHeight + parseFloat(ws.rowGap) : 0)
+  const top = wrap.querySelector('.top'), cv = stage.querySelector('canvas'), fit = wrap.querySelector('.fit'), grid = ws.display === 'grid';
+  // a proporção vem do canvas do jogo (ou da própria área, se ela não tiver canvas)
+  const ratio = cv && cv.width && cv.height ? cv.width / cv.height : stage.offsetHeight ? stage.offsetWidth / stage.offsetHeight : 0;
+  // em coluna a conta parte da altura atual da área; em grade, da altura da tela, então ela pode até estar espremida em zero
+  if (!ratio || (!grid && !stage.offsetHeight)) return;
+  if (grid && fit && fit.style.maxWidth) { fit.style.maxWidth = ''; fit.style.marginInline = ''; }
+  // em grade (celular deitado) a área do jogo pode ter a altura toda da linha, mesmo que os controles do lado sejam mais altos;
+  // o espaço entre as linhas conta mesmo quando a linha de cima está vazia
+  const rows = grid ? ws.gridTemplateRows.split(' ').filter(Boolean).length : 0;
+  const stageH = grid
+    ? view.clientHeight - pad - (top ? top.offsetHeight : 0) - (rows > 1 ? parseFloat(ws.rowGap) || 0 : 0)
     : stage.offsetHeight + view.clientHeight - pad - wrap.offsetHeight;
-  const ratio = cv && cv.width && cv.height ? cv.width / cv.height : stage.offsetWidth / stage.offsetHeight;
-  // no celular deitado os controles ficam ao lado da área do jogo; a largura deles soma à página do jogo
-  const fit = wrap.querySelector('.fit'), side = fit ? wrap.clientWidth - fit.offsetWidth : 0;
-  const w = Math.floor(stageH * ratio) + side;
-  const w2 = Math.max(200, w);
+  // no celular deitado os controles ficam ao lado da área do jogo; a largura das outras colunas e dos espaços entre elas soma à página do jogo
+  let side = 0;
+  if (grid && fit) {
+    const cols = ws.gridTemplateColumns.split(' ').map(parseFloat).filter(n => !isNaN(n));
+    side = cols.reduce((a, c) => a + c, 0) + (cols.length - 1) * (parseFloat(ws.columnGap) || 0) - fit.offsetWidth;
+  }
+  const free = view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  // jogo que estica (data-fill, como o Bairro Turbo): no celular a área do jogo ganha a largura e a altura toda da tela,
+  // com os controles por cima dela; o jogo lê a altura do .fit e ajusta o desenho
+  if (fit && stage.hasAttribute('data-fill') && matchMedia('(pointer: coarse)').matches) {
+    if (fit.style.maxWidth) { fit.style.maxWidth = ''; fit.style.marginInline = ''; }
+    const fh = grid ? stageH : fit.offsetHeight + view.clientHeight - pad - wrap.offsetHeight;
+    // o desenho aceita de 0,36 a 1,35 de altura por largura; fora disso a área encolhe para caber
+    const h = Math.max(120, Math.floor(Math.min(fh, (free - side) * 1.35))), ww = Math.min(free, Math.floor(h / .36) + side);
+    if (Math.abs(h - (parseFloat(fit.style.height) || 0)) > 2) fit.style.height = h + 'px';
+    if (Math.abs(ww - (parseFloat(wrap.style.maxWidth) || 0)) > 2) wrap.style.maxWidth = ww + 'px';
+    return;
+  }
+  if (fit && fit.style.height) fit.style.height = '';
+  const sw = Math.max(120, Math.floor(stageH * ratio));
+  // em tela baixa a área do jogo pode ficar estreita, mas os controles embaixo dela continuam com pelo menos 300px
+  // (ou a largura toda da tela), para não quebrarem em mais linhas e passarem da altura.
+  // Os jogos medem a área pelo .fit, então é nele que vai o limite
+  const w2 = grid ? sw + side : Math.max(sw, Math.min(300, free));
+  if (fit && !grid && Math.abs(sw - (parseFloat(fit.style.maxWidth) || 0)) > 2) { fit.style.maxWidth = sw + 'px'; fit.style.marginInline = 'auto'; }
   if (Math.abs(w2 - (parseFloat(wrap.style.maxWidth) || 0)) > 2) wrap.style.maxWidth = w2 + 'px';
 }
+// jogando, arrastar o dedo ou girar a roda do mouse não rola a página nem a tela do gabinete
+// (só rola um menu do jogo que for mais alto que a tela); e pinça, toque duplo e Ctrl + roda não dão zoom
+function rolavel(el) {
+  for (; el && el.nodeType === 1 && el !== view; el = el.parentElement) {
+    const o = getComputedStyle(el).overflowY;
+    if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight + 1) return true;
+  }
+  return false;
+}
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (current && !rolavel(e.target))) e.preventDefault(); }, { passive: false });
+document.addEventListener('wheel', e => { if (e.ctrlKey || (current && !rolavel(e.target))) e.preventDefault(); }, { passive: false });
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
 let fitRaf = 0;
 const fitObs = new ResizeObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitGame); });
 fitObs.observe(tube);

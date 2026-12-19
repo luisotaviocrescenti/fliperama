@@ -19,8 +19,10 @@
   --cab-font-ui: "Atkinson Hyperlegible", system-ui, sans-serif;
   color-scheme: dark;
 }
-html, body { height: 100%; }
+html, body { height: 100%; overscroll-behavior: none; }
 @supports (height: 100dvh) { body { height: 100dvh; } }
+/* toque duplo não dá zoom (no iPhone o user-scalable=no não basta) */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0; box-sizing: border-box; color: var(--cab-phos); font-family: var(--cab-font-ui);
   background: radial-gradient(ellipse at 50% 35%, rgba(14, 11, 20, 0) 25%, rgba(6, 5, 9, .82) 100%), var(--cab-carpet, none), var(--cab-room);
@@ -231,7 +233,7 @@ body {
   .cab-game .stat .v.small { font-size: 14px; line-height: 21px; }
 }
 /* tela baixa e larga (celular deitado): controles de toque e painel de status do lado da área do jogo */
-@container (max-height: 440px) and (min-width: 480px) {
+@container (max-height: 440px) and (min-width: 400px) {
   .cab-game .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top top" "fit side"; gap: 8px 12px; align-items: center; }
   .cab-game .top { grid-area: top; }
   .cab-game .fit { grid-area: fit; }
@@ -359,7 +361,7 @@ body {
   .cab-ball, .cab.is-playing .cab-ball { width: 38px; height: 38px; margin: -25px 0 0 -19px; }
   .cab-dir, .cab.is-playing .cab-dir { width: 30px; height: 30px; font-size: 10px; }
   .cab:not(.is-playing) .cab-decal { display: none; }
-  .cab-decal, .cab-decal.is-hint { grid-area: decal; align-self: start; padding: 6px 8px 0; text-align: left; font-size: 11px; line-height: 1.5; letter-spacing: .04em; overflow: hidden; }
+  .cab-decal, .cab-decal.is-hint { grid-area: decal; align-self: stretch; min-height: 0; padding: 6px 8px 0; text-align: left; font-size: 11px; line-height: 1.5; letter-spacing: .04em; overflow: hidden; }
   .cab-btns { grid-area: btns; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 22px; }
   .cab-cap, .cab.is-playing .cab-cap { width: 52px; height: 52px; }
   .cab-exit .cab-cap, .cab.is-playing .cab-exit .cab-cap { width: 40px; height: 40px; }
@@ -850,20 +852,59 @@ function exit() { if (current) { const id = current.id; blip([784, 523]); crt(()
 function fitGame() {
   if (!current) return;
   const game = view.firstElementChild, wrap = game && game.querySelector('.wrap'), stage = wrap && wrap.querySelector('.stage');
-  if (!stage || !stage.offsetHeight) return;
+  if (!stage) return;
   const cs = getComputedStyle(game), ws = getComputedStyle(wrap), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  const top = wrap.querySelector('.top'), cv = stage.querySelector('canvas');
-  // em grade (celular deitado) a área do jogo pode ter a altura toda da linha, mesmo que os controles do lado sejam mais altos
-  const stageH = ws.display === 'grid'
-    ? view.clientHeight - pad - (top ? top.offsetHeight + parseFloat(ws.rowGap) : 0)
+  const top = wrap.querySelector('.top'), cv = stage.querySelector('canvas'), fit = wrap.querySelector('.fit'), grid = ws.display === 'grid';
+  // a proporção vem do canvas do jogo (ou da própria área, se ela não tiver canvas)
+  const ratio = cv && cv.width && cv.height ? cv.width / cv.height : stage.offsetHeight ? stage.offsetWidth / stage.offsetHeight : 0;
+  // em coluna a conta parte da altura atual da área; em grade, da altura da tela, então ela pode até estar espremida em zero
+  if (!ratio || (!grid && !stage.offsetHeight)) return;
+  if (grid && fit && fit.style.maxWidth) { fit.style.maxWidth = ''; fit.style.marginInline = ''; }
+  // em grade (celular deitado) a área do jogo pode ter a altura toda da linha, mesmo que os controles do lado sejam mais altos;
+  // o espaço entre as linhas conta mesmo quando a linha de cima está vazia
+  const rows = grid ? ws.gridTemplateRows.split(' ').filter(Boolean).length : 0;
+  const stageH = grid
+    ? view.clientHeight - pad - (top ? top.offsetHeight : 0) - (rows > 1 ? parseFloat(ws.rowGap) || 0 : 0)
     : stage.offsetHeight + view.clientHeight - pad - wrap.offsetHeight;
-  const ratio = cv && cv.width && cv.height ? cv.width / cv.height : stage.offsetWidth / stage.offsetHeight;
-  // no celular deitado os controles ficam ao lado da área do jogo; a largura deles soma à página do jogo
-  const fit = wrap.querySelector('.fit'), side = fit ? wrap.clientWidth - fit.offsetWidth : 0;
-  const w = Math.floor(stageH * ratio) + side;
-  const w2 = Math.max(200, w);
+  // no celular deitado os controles ficam ao lado da área do jogo; a largura das outras colunas e dos espaços entre elas soma à página do jogo
+  let side = 0;
+  if (grid && fit) {
+    const cols = ws.gridTemplateColumns.split(' ').map(parseFloat).filter(n => !isNaN(n));
+    side = cols.reduce((a, c) => a + c, 0) + (cols.length - 1) * (parseFloat(ws.columnGap) || 0) - fit.offsetWidth;
+  }
+  const free = view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  // jogo que estica (data-fill, como o Bairro Turbo): no celular a área do jogo ganha a largura e a altura toda da tela,
+  // com os controles por cima dela; o jogo lê a altura do .fit e ajusta o desenho
+  if (fit && stage.hasAttribute('data-fill') && matchMedia('(pointer: coarse)').matches) {
+    if (fit.style.maxWidth) { fit.style.maxWidth = ''; fit.style.marginInline = ''; }
+    const fh = grid ? stageH : fit.offsetHeight + view.clientHeight - pad - wrap.offsetHeight;
+    // o desenho aceita de 0,36 a 1,35 de altura por largura; fora disso a área encolhe para caber
+    const h = Math.max(120, Math.floor(Math.min(fh, (free - side) * 1.35))), ww = Math.min(free, Math.floor(h / .36) + side);
+    if (Math.abs(h - (parseFloat(fit.style.height) || 0)) > 2) fit.style.height = h + 'px';
+    if (Math.abs(ww - (parseFloat(wrap.style.maxWidth) || 0)) > 2) wrap.style.maxWidth = ww + 'px';
+    return;
+  }
+  if (fit && fit.style.height) fit.style.height = '';
+  const sw = Math.max(120, Math.floor(stageH * ratio));
+  // em tela baixa a área do jogo pode ficar estreita, mas os controles embaixo dela continuam com pelo menos 300px
+  // (ou a largura toda da tela), para não quebrarem em mais linhas e passarem da altura.
+  // Os jogos medem a área pelo .fit, então é nele que vai o limite
+  const w2 = grid ? sw + side : Math.max(sw, Math.min(300, free));
+  if (fit && !grid && Math.abs(sw - (parseFloat(fit.style.maxWidth) || 0)) > 2) { fit.style.maxWidth = sw + 'px'; fit.style.marginInline = 'auto'; }
   if (Math.abs(w2 - (parseFloat(wrap.style.maxWidth) || 0)) > 2) wrap.style.maxWidth = w2 + 'px';
 }
+// jogando, arrastar o dedo ou girar a roda do mouse não rola a página nem a tela do gabinete
+// (só rola um menu do jogo que for mais alto que a tela); e pinça, toque duplo e Ctrl + roda não dão zoom
+function rolavel(el) {
+  for (; el && el.nodeType === 1 && el !== view; el = el.parentElement) {
+    const o = getComputedStyle(el).overflowY;
+    if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight + 1) return true;
+  }
+  return false;
+}
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (current && !rolavel(e.target))) e.preventDefault(); }, { passive: false });
+document.addEventListener('wheel', e => { if (e.ctrlKey || (current && !rolavel(e.target))) e.preventDefault(); }, { passive: false });
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
 let fitRaf = 0;
 const fitObs = new ResizeObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitGame); });
 fitObs.observe(tube);

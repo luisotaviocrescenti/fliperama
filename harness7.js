@@ -11,7 +11,7 @@ function makeEnv(file, preset) {
   const grad = { addColorStop() {} };
   const ctx = new Proxy({ createLinearGradient: () => grad, createRadialGradient: () => grad }, { get: (t, k) => k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
   const els = {};
-  const el = id => ({ id, style: {}, width: 720, height: 1280, getContext: () => ctx, addEventListener: on(id), focus() {}, setPointerCapture() {},
+  const el = id => ({ id, style: {}, width: 720, height: 1280, getContext: () => ctx, addEventListener: on(id), focus() {}, setPointerCapture() {}, classList: { add() {}, remove() {}, toggle() {} },
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 360, height: 640 }) });
   const T = { now: 0 }, ls = Object.assign({}, preset);
   const G = {
@@ -26,7 +26,7 @@ function makeEnv(file, preset) {
   vm.createContext(G); vm.runInContext(code, G);
   const fire = (k, e) => (listeners[k] || []).forEach(fn => fn(e));
   return {
-    ls, st: () => T.snap().st,
+    ls, fire, st: () => T.snap().st,
     tap: (x = 180, y = 320) => { const e = { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', buttons: 1, preventDefault() {} }; fire('stage:pointerdown', e); fire('stage:pointerup', e); },
     key: (code, up) => fire(up ? 'win:keyup' : 'win:keydown', { code, repeat: false, target: { closest: () => null }, preventDefault() {} }),
     run: ms => { for (let t = 0; t < ms; t += 16) { T.now += 16; T.raf(T.now); } }
@@ -268,6 +268,31 @@ const poe = (A, r, extra) => { const s = A.st(), b = s.b.find(x => !x.del && x.k
   const ouro = A.st().b.find(b => !b.del); Object.assign(ouro, { kind: 'ouro', life: 18 });
   poe(A, 6, { kind: 'ouro', life: 18 });
   ok(+A.ls['gulosa.estrelas'] === 2 && A.st().run.ouro === 1, 'Gulosa: comer a bolinha dourada vale 1 estrela');
+}
+{
+  // manche e botão Arrancada do celular (o manche falso tem o meio em 180, 320 e raio útil de 130)
+  const A = makeEnv('bolinha-gulosa.html'); A.run(100);
+  const ev = (x, y, id = 7) => ({ clientX: x, clientY: y, pointerId: id, pointerType: 'touch', buttons: 1, preventDefault() {} });
+  A.tap(); A.run(16);
+  const s = A.st(); limpa(s); s.t = 9;
+  A.fire('joy:pointerdown', ev(180, 320));
+  ok(s.mode === 'play' && !s.dead && s.dir.m === 0, 'Gulosa: encostar no meio do manche não mexe a bolinha');
+  A.fire('joy:pointermove', ev(180, 160));
+  ok(s.dir.m === 1 && Math.abs(s.dir.y + 1) < 1e-9, 'Gulosa: manche todo para cima vai para cima na velocidade máxima');
+  const y0 = s.p.y; A.run(500);
+  ok(s.p.y < y0 - 10, 'Gulosa: com o manche para cima a bolinha sobe');
+  A.fire('joy:pointermove', ev(220, 320));
+  ok(s.dir.x === 1 && s.dir.m > .3 && s.dir.m < .6, 'Gulosa: manche pouco para o lado anda devagar (' + s.dir.m.toFixed(2) + ')');
+  A.fire('joy:pointermove', ev(185, 322));
+  ok(s.dir.m === 0, 'Gulosa: manche no meio para a bolinha');
+  A.fire('joy:pointermove', ev(300, 320)); s.p.cd = 0;
+  A.fire('stage:pointerdown', ev(100, 100, 8));
+  ok(s.p.dash > 0 && s.dir.m === 1 && s.dir.x === 1, 'Gulosa: tocar na tela segurando o manche dá a arrancada sem mudar a direção');
+  A.fire('joy:pointerup', ev(300, 320));
+  ok(s.dir.m === 0, 'Gulosa: soltar o manche para a bolinha');
+  A.run(1000); s.p.dash = 0; s.p.cd = 0;
+  A.fire('dash:pointerdown', ev(0, 0, 9));
+  ok(s.p.dash > 0, 'Gulosa: o botão Arrancada dá a arrancada');
 }
 {
   // modo 2 minutos
