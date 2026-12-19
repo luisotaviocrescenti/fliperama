@@ -541,8 +541,8 @@ const GAME_LIST = [
     desc: 'Pule de folha em folha no rio. As vitórias-régias andam com a correnteza e afundam se você demorar. Moedas liberam sapos novos.',
     rec: () => ['Recorde', readNum('sapo.best') + ' fileiras'] },
   { id: 'bolinha-gulosa', name: 'Bolinha Gulosa', mount: mountBolinhaGulosa, thumb: thumbGulosa,
-    tags: ['Arraste', '3 níveis'], acc: '#ff9f43', short: 'Coma e cresça',
-    desc: 'Arraste a bolinha para comer as menores e crescer. Fuja das maiores, as de sobrancelha brava, que vêm atrás de você.',
+    tags: ['Arraste', '4 cenários', 'Missões'], acc: '#ff9f43', short: 'Coma e cresça',
+    desc: 'Coma as menores e cresça do prato até o parque, onde mora a Bolona. Fuja das bravas, dê arrancadas, esconda-se nas moitas e cumpra missões para ganhar visuais.',
     rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] }
 ];
 const GAME_BY_ID = {};
@@ -762,11 +762,22 @@ function thumbSapo(c) {
 
 function thumbGulosa(c) {
   const g = c.getContext('2d'), W = c.width, H = c.height;
-  g.fillStyle = '#fff4e0'; g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#f1d6ae'; g.lineWidth = 4; g.beginPath();
-  for (let x = 0; x <= W; x += 64) { g.moveTo(x, 0); g.lineTo(x, H); }
-  for (let y = 0; y <= H; y += 64) { g.moveTo(0, y); g.lineTo(W, y); }
-  g.stroke();
+  // toalha xadrez com o prato no meio, como na passagem do Prato para a Toalha
+  g.fillStyle = '#fff6f1'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(220,50,50,.3)';
+  for (let x = 0; x < W; x += 96) g.fillRect(x, 0, 48, H);
+  for (let y = 0; y < H; y += 96) g.fillRect(0, y, W, 48);
+  g.fillStyle = 'rgba(60,30,10,.25)'; g.beginPath(); g.roundRect(150, 34, 380, 316, 70); g.fill();
+  g.fillStyle = '#fbf7f0'; g.beginPath(); g.roundRect(140, 20, 380, 316, 70); g.fill();
+  g.lineWidth = 12; g.strokeStyle = '#e0d3c0'; g.stroke();
+  g.lineWidth = 4; g.strokeStyle = '#eee5d6'; g.beginPath(); g.roundRect(172, 52, 316, 252, 50); g.stroke();
+  // folha de alface e carrapicho
+  g.fillStyle = '#93dd60'; g.beginPath();
+  for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, w = 46 * (1 + .07 * Math.sin(a * 9)); g.lineTo(220 + Math.cos(a) * w, 250 + Math.sin(a) * w * .82); }
+  g.fill(); g.lineWidth = 3; g.strokeStyle = '#5fae3a'; g.stroke();
+  g.fillStyle = '#3f7d24'; g.beginPath();
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; g.moveTo(420 + Math.cos(a - .13) * 15, 270 + Math.sin(a - .13) * 15); g.lineTo(420 + Math.cos(a) * 24, 270 + Math.sin(a) * 24); g.lineTo(420 + Math.cos(a + .13) * 15, 270 + Math.sin(a + .13) * 15); }
+  g.fill(); g.fillStyle = '#6cbf3c'; g.beginPath(); g.arc(420, 270, 17, 0, 7); g.fill();
   const blob = (x, y, r, col, mad) => {
     if (mad) { g.strokeStyle = 'rgba(255,40,40,.45)'; g.lineWidth = 10; g.beginPath(); g.arc(x, y, r + 10, 0, 7); g.stroke(); }
     g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = Math.max(3, r * .08); g.strokeStyle = 'rgba(30,15,5,.55)'; g.stroke();
@@ -779,9 +790,11 @@ function thumbGulosa(c) {
     if (mad) g.arc(x, y + r * .43, r * .2, Math.PI + .4, -.4); else g.arc(x, y + r * .1, r * .22, .25, Math.PI - .25);
     g.stroke();
   };
-  blob(120, 270, 26, '#3ec6ff'); blob(560, 70, 22, '#7be36a'); blob(470, 300, 18, '#ff7fc4');
-  blob(510, 200, 92, '#ff5a4e', true);
-  blob(270, 160, 56, '#ffd23f');
+  blob(80, 300, 26, '#3ec6ff'); blob(590, 70, 22, '#7be36a'); blob(470, 110, 16, '#ff7fc4'); blob(240, 90, 14, '#ff9f1c');
+  blob(560, 250, 80, '#ff5a4e', true);
+  blob(320, 175, 52, '#ffd23f');
+  // boca aberta da bolinha gulosa
+  g.fillStyle = '#6a1428'; g.beginPath(); g.ellipse(320, 192, 13, 10, 0, 0, 7); g.fill();
 }
 
 function thumbBairro(c) {
