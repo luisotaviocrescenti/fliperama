@@ -1,0 +1,45 @@
+{
+  "name": "Setor 30",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -200 },
+      "Mapa": { "$path": "mapa/Mapa.model.json" }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future",
+        "ClockTime": 0,
+        "Brightness": 0,
+        "Ambient": [0.13, 0.13, 0.16],
+        "OutdoorAmbient": [0.05, 0.05, 0.07],
+        "EnvironmentDiffuseScale": 0.2,
+        "EnvironmentSpecularScale": 0.4,
+        "GlobalShadows": true
+      },
+      "Nevoa": { "$className": "Atmosphere", "$properties": { "Density": 0.38, "Haze": 2, "Glare": 0, "Color": [0.2, 0.21, 0.24], "Decay": [0.08, 0.08, 0.1] } },
+      "Cor": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": -0.15, "Contrast": 0.12, "TintColor": [1, 0.97, 0.92] } },
+      "Brilho": { "$className": "BloomEffect", "$properties": { "Intensity": 0.7, "Size": 22, "Threshold": 1.2 } }
+    },
+    "Players": { "$properties": { "RespawnTime": 3 } },
+    "StarterPlayer": {
+      "$properties": { "CameraMaxZoomDistance": 16 },
+      "StarterPlayerScripts": { "Setor30": { "$className": "Folder", "$path": "src/cliente" } }
+    },
+    "ReplicatedStorage": {
+      "Compartilhado": { "$path": "src/compartilhado" },
+      "Situacao": { "$className": "Configuration" },
+      "Remotos": {
+        "$className": "Folder",
+        "Olhar": { "$className": "UnreliableRemoteEvent" },
+        "Acao": { "$className": "RemoteEvent" },
+        "Aviso": { "$className": "RemoteEvent" },
+        "Susto": { "$className": "RemoteEvent" },
+        "Dia": { "$className": "RemoteEvent" },
+        "Fim": { "$className": "RemoteEvent" },
+        "Som": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": { "Setor30": { "$path": "src/servidor" } }
+  }
+}
