@@ -1,0 +1,7 @@
+{
+  "name": "setor-30-ferramentas",
+  "private": true,
+  "type": "module",
+  "scripts": { "mapa": "node rodar.mjs mapa", "teste": "node rodar.mjs regras && node rodar.mjs partida" },
+  "dependencies": { "@luau-rs/luau": "0.739.0", "msgpackr": "1.11.5" }
+}
