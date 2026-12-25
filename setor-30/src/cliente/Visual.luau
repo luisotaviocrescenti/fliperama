@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local comp = RS:WaitForChild("Compartilhado")
 local Bonecos = require(comp.Bonecos)
@@ -156,6 +157,23 @@ local function piscar(t)
 	end
 end
 
+-- A cafeteria é quentinha; o resto do Setor 30 é frio e escuro
+local quente = nil
+local function clima()
+	local p = workspace.CurrentCamera.CFrame.Position
+	local agora = math.abs(p.X) < 40.5 and math.abs(p.Z) < 31
+	if agora == quente then
+		return
+	end
+	quente = agora
+	local info = TweenInfo.new(1.2)
+	TweenService:Create(Lighting, info, { Ambient = agora and Color3.fromRGB(104, 82, 64) or Color3.fromRGB(33, 33, 41) }):Play()
+	local nevoa = Lighting:FindFirstChild("Nevoa")
+	if nevoa then
+		TweenService:Create(nevoa, info, { Density = agora and 0.1 or 0.38 }):Play()
+	end
+end
+
 -- Quanto mais perto o monstro, mais a tela perde a cor e o coração bate
 local batida = 0
 local function medo(dt)
@@ -218,6 +236,7 @@ function Visual.iniciar()
 		end
 		piscar(t)
 		medo(dt)
+		clima()
 		Bonecos.posar(est, balcao.CFrame * CFrame.new(0, -2.5, 0), Bonecos.animar("estagiario", "calmo", t, {}))
 	end)
 end
