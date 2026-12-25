@@ -178,14 +178,13 @@ function Tela.susto(tipo, frase, salvo)
 	ui.susto.Visible = true
 	Sons.tocar("susto")
 	local t0 = os.clock()
-	local altura = tipo == "dona" and 8 or 6.3
 	while os.clock() - t0 < 1.7 do
 		local t = os.clock() - t0
-		Bonecos.posar(rig, CFrame.new(), Bonecos.animar(tipo, "caca", t * 1.5, {}))
+		local rosto = Bonecos.posar(rig, CFrame.new(), Bonecos.animar(tipo, "caca", t * 1.5, {}))
 		-- a câmera chega perto do rosto tremendo
-		local d = 7 - math.min(1, t * 5) * 4.2
+		local d = 6 - math.min(1, t * 5) * 4.3
 		local s = 0.12 * math.max(0, 1 - t / 1.7)
-		cam.CFrame = CFrame.lookAt(Vector3.new(math.sin(t * 70) * s, altura + math.cos(t * 83) * s, -d), Vector3.new(0, altura, 0))
+		cam.CFrame = CFrame.lookAt(rosto + Vector3.new(math.sin(t * 70) * s, math.cos(t * 83) * s, -d), rosto)
 		RunService.RenderStepped:Wait()
 	end
 	ui.susto.Visible = false

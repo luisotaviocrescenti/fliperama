@@ -304,6 +304,15 @@ function M:GetDescendants()
 	anda(self)
 	return r
 end
+function M:IsDescendantOf(x)
+	local p = self.Parent
+	while p and p ~= x do p = p.Parent end
+	return p == x
+end
+function M:BulkMoveTo(pecas, lugares, modo)
+	assert(#pecas == #lugares and modo.Enum == "BulkMoveMode")
+	for i, p in pecas do p.CFrame = lugares[i] end
+end
 function M:FindFirstChild(n)
 	for _, f in dados[self].filhos do if dados[f].Name == n then return f end end
 	return nil

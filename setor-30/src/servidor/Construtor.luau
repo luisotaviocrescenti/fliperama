@@ -342,42 +342,207 @@ local function caixa(pasta, centro, w, d, h, tema, aberturas)
 	end
 end
 
+-- ---------- a cafeteria (lobby) ----------
+local CAFE = { parede = C(150, 84, 62), material = "Brick", rodape = C(74, 46, 32), chao = C(122, 82, 52), piso = "WoodPlanks" }
+local CIL = Enum.PartType.Cylinder
+local EM_PE = CFrame.Angles(0, 0, math.pi / 2)
+local MADEIRA, ESCURA, LATAO, CREME = C(128, 82, 46), C(62, 40, 28), C(190, 146, 70), C(238, 228, 206)
+
+-- Cilindro em pé: "onde" é o centro da base
+local function cilindro(pai, nome, raio, alto, onde, cor, material, extra)
+	local e = table.clone(extra or {})
+	e.Shape = CIL
+	return parte(pai, nome, V(alto, raio * 2, raio * 2), CFrame.new(onde + V(0, alto / 2, 0)) * EM_PE, cor, material, e)
+end
+
+local function pendente(pai, onde, teto)
+	cilindro(pai, "Fio", 0.06, teto - onde.Y - 0.8, onde + V(0, 0.8, 0), PRETO, "Metal", ENFEITE)
+	cilindro(pai, "Cupula", 0.5, 0.5, onde + V(0, 0.5, 0), LATAO, "Metal", ENFEITE)
+	cilindro(pai, "Cupula", 1.1, 0.5, onde, C(40, 66, 54), "Metal", ENFEITE)
+	local l = parte(pai, "Lampada", V(0.9, 0.9, 0.9), onde - V(0, 0.1, 0), C(255, 206, 130), "Neon", { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Shape = Enum.PartType.Ball })
+	local p = Instance.new("PointLight")
+	p.Name = "Luz"
+	p.Color = C(255, 188, 112)
+	p.Range = 24
+	p.Brightness = 1.1
+	p.Shadows = false
+	p.Parent = l
+end
+
+local function xicara(pai, onde)
+	cilindro(pai, "Pires", 0.42, 0.06, onde, CREME, "SmoothPlastic", ENFEITE)
+	cilindro(pai, "Xicara", 0.25, 0.34, onde + V(0, 0.06, 0), CREME, "SmoothPlastic", ENFEITE)
+	cilindro(pai, "Cafe", 0.2, 0.02, onde + V(0, 0.39, 0), C(52, 28, 14), "SmoothPlastic", ENFEITE)
+end
+
+local function cadeira(pai, onde, frente)
+	local q = CFrame.lookAt(onde, onde + frente)
+	local function peca(nome, tam, pos, cor, material)
+		parte(pai, nome, tam, q * CFrame.new(pos), cor, material)
+	end
+	cilindro(pai, "Assento", 1, 0.3, onde + V(0, 1.7, 0), C(136, 44, 40), "Fabric")
+	peca("Encosto", V(1.9, 0.9, 0.2), V(0, 3.5, 0.95), MADEIRA, "Wood")
+	for _, x in { -0.75, 0.75 } do
+		peca("Pe", V(0.2, 4, 0.2), V(x, 2, 0.85), ESCURA, "Wood")
+		peca("Pe", V(0.2, 1.7, 0.2), V(x * 0.9, 0.85, -0.65), ESCURA, "Wood")
+	end
+end
+
+local function mesa(pai, onde, comBolo)
+	cilindro(pai, "PeMesa", 1.2, 0.2, onde, ESCURA, "Metal")
+	cilindro(pai, "PeMesa", 0.2, 2.7, onde + V(0, 0.2, 0), ESCURA, "Metal")
+	cilindro(pai, "Mesa", 2.1, 0.25, onde + V(0, 2.9, 0), MADEIRA, "Wood")
+	xicara(pai, onde + V(-0.9, 3.15, 0.3))
+	if comBolo then
+		cilindro(pai, "Prato", 0.6, 0.06, onde + V(0.8, 3.15, -0.3), CREME, "SmoothPlastic", ENFEITE)
+		parte(pai, "Bolo", V(0.8, 0.5, 0.5), onde + V(0.8, 3.45, -0.3), C(92, 50, 30), "Fabric", ENFEITE)
+		parte(pai, "Cobertura", V(0.82, 0.12, 0.52), onde + V(0.8, 3.75, -0.3), C(236, 170, 180), "SmoothPlastic", ENFEITE)
+	else
+		xicara(pai, onde + V(0.9, 3.15, -0.4))
+	end
+	cadeira(pai, onde + V(-3.1, 0, 0), V(1, 0, 0))
+	cadeira(pai, onde + V(3.1, 0, 0), V(-1, 0, 0))
+end
+
+local function planta(pai, onde)
+	cilindro(pai, "Vaso", 1, 1.8, onde, C(160, 92, 60), "Concrete")
+	for i = 0, 8 do
+		local a = i * 2.4
+		local dir = CFrame.new(onde + V(0, 1.7, 0)) * CFrame.Angles(0, a, 0) * CFrame.Angles(0.35 + (i % 3) * 0.25, 0, 0)
+		local folha = parte(pai, "Folha", V(0.8, 3.4 + i % 3, 0.16), dir * CFrame.new(0, 1.7, 0), i % 2 == 0 and C(44, 92, 52) or C(60, 116, 62), "Grass", ENFEITE)
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = folha
+	end
+end
+
+-- Janela falsa: dá para uma rua de noite que não existe (estamos no subsolo)
+local function janela(pai, onde, para)
+	local q = CFrame.lookAt(onde, para)
+	parte(pai, "Rua", V(11, 6.4, 0.2), q, C(18, 26, 52), "SmoothPlastic", ENFEITE)
+	cilindro(pai, "Lua", 0.1, 0.1, onde, CREME, "Neon", ENFEITE).CFrame = q * CFrame.new(-3, 1.7, -0.12) * CFrame.Angles(0, math.pi / 2, 0)
+	for i = 0, 6 do
+		local alto = 1.6 + (i * 5 % 4) * 0.6
+		parte(pai, "Predio", V(1.3, alto, 0.1), q * CFrame.new(-4.4 + i * 1.45, -3.2 + alto / 2, -0.15), C(12, 14, 24), "SmoothPlastic", ENFEITE)
+		parte(pai, "JanelaAcesa", V(0.3, 0.3, 0.06), q * CFrame.new(-4.6 + i * 1.45, -3.6 + alto * 0.8, -0.22), C(255, 200, 100), "Neon", ENFEITE)
+	end
+	for _, y in { -3.3, 0, 3.3 } do
+		parte(pai, "Caixilho", V(11.6, 0.3, 0.5), q * CFrame.new(0, y, -0.2), ESCURA, "Wood", ENFEITE)
+	end
+	for _, x in { -5.7, 0, 5.7 } do
+		parte(pai, "Caixilho", V(0.3, 6.9, 0.5), q * CFrame.new(x, 0, -0.2), ESCURA, "Wood", ENFEITE)
+	end
+	for _, s in { -1, 1 } do
+		for i = 0, 2 do
+			cilindro(pai, "Cortina", 0.35, 7.6, onde, C(120, 34, 36), "Fabric", ENFEITE).CFrame = q * CFrame.new(s * (6.1 - i * 0.55), 0, -0.6) * EM_PE
+		end
+	end
+end
+
+local function balcaoDoCafe(pasta)
+	-- balcão com tampo, vitrine de doces e bancos altos
+	parte(pasta, "Balcao", V(20, 3.4, 3), V(23, 1.7, -16), ESCURA, "WoodPlanks")
+	for i = 0, 6 do
+		parte(pasta, "Ripa", V(2.4, 2.6, 0.2), V(14.8 + i * 2.75, 1.7, -14.45), C(44, 82, 66), "Wood", ENFEITE)
+	end
+	parte(pasta, "Tampo", V(20.8, 0.35, 3.8), V(23, 3.55, -16), C(206, 198, 186), "Marble")
+	parte(pasta, "Vitrine", V(6, 2.2, 2.4), V(29, 4.8, -16), C(200, 226, 232), "Glass", { Transparency = 0.7, CanQuery = false })
+	parte(pasta, "Prateleira", V(5.8, 0.1, 2.2), V(29, 4.8, -16), CREME, "SmoothPlastic", ENFEITE)
+	parte(pasta, "TopoVitrine", V(6.2, 0.15, 2.6), V(29, 5.95, -16), LATAO, "Metal", ENFEITE)
+	for i = 0, 4 do
+		local x = 26.9 + i * 1.05
+		cilindro(pasta, "Torta", 0.42, 0.45, V(x, 3.75, -16), i % 2 == 0 and C(104, 56, 32) or C(222, 170, 96), "Fabric", ENFEITE)
+		cilindro(pasta, "Cobertura", 0.43, 0.1, V(x, 4.2, -16), i % 2 == 0 and C(240, 180, 190) or CREME, "SmoothPlastic", ENFEITE)
+		parte(pasta, "Rosquinha", V(0.6, 0.35, 0.6), V(x, 5.05, -16), i % 2 == 0 and C(214, 90, 130) or C(120, 70, 40), "SmoothPlastic", ENFEITE)
+	end
+	for i = 0, 3 do
+		local x = 15.5 + i * 3
+		cilindro(pasta, "BancoPe", 0.18, 2.4, V(x, 0, -12), LATAO, "Metal")
+		cilindro(pasta, "BancoPe", 0.8, 0.12, V(x, 0, -12), LATAO, "Metal")
+		cilindro(pasta, "Banco", 0.95, 0.35, V(x, 2.4, -12), C(136, 44, 40), "Fabric")
+	end
+	-- máquina de café expresso
+	parte(pasta, "Expresso", V(4, 2.2, 1.9), V(16, 4.85, -16.4), C(178, 182, 186), "Metal")
+	parte(pasta, "Expresso", V(4.2, 0.3, 2.3), V(16, 6.05, -16.4), C(130, 34, 32), "Metal")
+	for _, x in { 15, 17 } do
+		cilindro(pasta, "Bico", 0.16, 0.6, V(x, 4.6, -17.6), PRETO, "Metal", ENFEITE)
+		xicara(pasta, V(x, 3.75, -17.6))
+	end
+	cilindro(pasta, "Moedor", 0.5, 1.2, V(19.4, 3.75, -16.4), PRETO, "Metal", ENFEITE)
+	cilindro(pasta, "Graos", 0.45, 0.9, V(19.4, 4.95, -16.4), C(80, 46, 26), "Glass", ENFEITE)
+	-- prateleiras no fundo com canecas e potes
+	for _, y in { 5.4, 8 } do
+		parte(pasta, "Estante", V(18, 0.3, 1.4), V(23, y, -29), MADEIRA, "Wood", ENFEITE)
+		for i = 0, 9 do
+			local x = 15 + i * 1.75
+			local cor = ({ CREME, C(120, 44, 40), C(50, 90, 72), LATAO })[(i * 3 + math.floor(y)) % 4 + 1]
+			cilindro(pasta, "Pote", i % 3 == 0 and 0.5 or 0.33, i % 3 == 0 and 1.3 or 0.7, V(x, y + 0.15, -29), cor, "SmoothPlastic", ENFEITE)
+		end
+	end
+	placa(pasta, "Cardapio", V(18, 4.2, 0.3), CFrame.lookAt(V(23, 12, -29.7), V(23, 12, 0)), C(28, 36, 32), {
+		{ "CARDÁPIO", 0.22, LATAO },
+		{ "Café de ontem ............ 1 grito", 0.18, CREME, nil, nil, true },
+		{ "Bolo que se mexe ......... 2 gritos", 0.18, CREME, nil, nil, true },
+		{ "Sanduíche da Geladeira ... não pergunte", 0.18, CREME, nil, nil, true },
+		{ "Pato quente .............. QUAC", 0.18, CREME, nil, nil, true },
+	}, true)
+	local est = parte(pasta, "Estagiario", V(2, 5, 2), CFrame.lookAt(V(22.5, 2.5, -20.5), V(22.5, 2.5, 0)), PRETO, "Plastic", { Transparency = 1, CanCollide = false, CanQuery = false })
+	aviso(est, "Conversar").ObjectText = "O Estagiário"
+	est.Aviso.MaxActivationDistance = 12
+end
+
 local function recepcao(raiz)
 	local pasta = Instance.new("Folder")
 	pasta.Name = "Recepcao"
 	pasta.Parent = raiz
-	local o = V(0, 0, 0)
-	caixa(pasta, o, 80, 60, 16, TEMAS.dormitorio, { ["x+"] = 16 })
-	for x = -30, 30, 20 do
-		for z = -20, 20, 20 do
-			luminaria(pasta, o + V(x, 15.7, z), C(255, 226, 180), 26, 0.9)
-		end
+	caixa(pasta, V(0, 0, 0), 80, 60, 16, CAFE, { ["x+"] = 16 })
+	for x = -30, 30, 15 do
+		parte(pasta, "Viga", V(1, 1, 60), V(x, 15.4, 0), ESCURA, "Wood", ENFEITE)
 	end
+	for _, q in { V(-26, 9.5, -12), V(-26, 9.5, 12), V(-8, 9.5, 14), V(10, 9.5, 14), V(27, 9.5, 14), V(16, 9.5, -8), V(28, 9.5, -8), V(-14, 9.5, -12) } do
+		pendente(pasta, q, 16)
+	end
+	parte(pasta, "Tapete", V(12, 0.08, 26), V(0, 0.04, 4), C(110, 36, 38), "Fabric", ENFEITE)
+	parte(pasta, "Tapete", V(10.8, 0.1, 24.8), V(0, 0.05, 4), C(140, 60, 48), "Fabric", ENFEITE)
 	local nascer = Instance.new("SpawnLocation")
 	nascer.Name = "Chegada"
 	nascer.Anchored = true
+	nascer.CanCollide = false
+	nascer.Transparency = 1
 	nascer.Size = V(10, 0.4, 10)
-	nascer.CFrame = CFrame.new(0, 0.2, 18)
-	nascer.Color = C(70, 74, 80)
-	nascer.Material = Enum.Material.DiamondPlate
+	nascer.CFrame = CFrame.new(0, 0.2, 14)
 	nascer.TopSurface = Enum.SurfaceType.Smooth
 	nascer.Neutral = true
 	nascer.Duration = 0
 	nascer.Parent = pasta
 
-	-- elevador do modo 30 dias, de frente para quem chega
+	for i, q in { V(-28, 0, -14), V(-17, 0, -14), V(-28, 0, 14), V(-17, 0, 19), V(17, 0, 10), V(28, 0, 12), V(17, 0, 21) } do
+		mesa(pasta, q, i % 2 == 0)
+	end
+	for _, q in { V(-37, 0, -27), V(37, 0, 27), V(-37, 0, 27), V(37, 0, -10.5) } do
+		planta(pasta, q)
+	end
+	janela(pasta, V(-24, 8, -29.8), V(-24, 8, 0))
+	janela(pasta, V(4, 8, 29.8), V(4, 8, 0))
+	balcaoDoCafe(pasta)
+
+	-- a porta dos fundos da cafeteria é o elevador para o Setor 30
 	parte(pasta, "Elevador", V(16, 0.4, 12), V(0, 0.2, -22), C(226, 110, 30), "Neon", { CanCollide = false })
 	parte(pasta, "PisoElevador", V(14, 0.5, 10), V(0, 0.25, -22), C(60, 60, 64), "DiamondPlate")
+	parte(pasta, "FundoElevador", V(16, 12, 0.6), V(0, 6, -29.5), C(70, 72, 78), "DiamondPlate")
 	for _, x in { -8.5, 8.5 } do
-		parte(pasta, "Coluna", V(1.4, 13, 1.4), V(x, 6.5, -16), C(70, 60, 54), "CorrodedMetal")
+		parte(pasta, "Lateral", V(0.8, 12, 13), V(x, 6, -22.7), C(70, 60, 54), "CorrodedMetal")
 	end
 	placa(pasta, "TituloElevador", V(18.4, 3.6, 0.4), CFrame.lookAt(V(0, 13, -15.6), V(0, 13, 10)), PRETO, {
 		{ "SOBREVIVER", 0.6, C(255, 130, 40) },
 		{ "Suba no elevador para começar", 0.35, nil, "Situacao", "Gotham" },
 	}, true)
-	placa(pasta, "NomeDoJogo", V(24, 5, 0.3), CFrame.lookAt(V(0, 8, -29.6), V(0, 8, 10)), PRETO, {
-		{ "SETOR 30", 0.75, C(230, 60, 50) },
-		{ "Ninguém nunca saiu daqui. Boa estadia!", 0.22 },
+	placa(pasta, "NomeDoJogo", V(13, 6, 0.3), CFrame.lookAt(V(0, 7, -29.1), V(0, 7, 10)), PRETO, {
+		{ "SETOR 30", 0.6, C(230, 60, 50) },
+		{ "Só funcionários e quem já desistiu", 0.3 },
+	}, true)
+	placa(pasta, "NomeDoCafe", V(16, 3, 0.4), CFrame.lookAt(V(22, 13, 29.7), V(22, 13, 0)), C(44, 82, 66), {
+		{ "CAFÉ TRINTA", 0.95, CREME },
 	}, true)
 
 	-- placar dos mais rápidos
@@ -405,7 +570,7 @@ local function recepcao(raiz)
 			true,
 		})
 	end
-	placa(pasta, "Capitulos", V(15, 9, 0.3), CFrame.lookAt(V(-25, 7, 29.7), V(-25, 7, 0)), C(16, 18, 22), caps, true)
+	placa(pasta, "Capitulos", V(15, 9, 0.3), CFrame.lookAt(V(-24, 7.4, 29.7), V(-24, 7.4, 0)), C(16, 18, 22), caps, true)
 
 	-- níveis de perigo
 	local niveis = { { "NÍVEIS DE PERIGO", 0.2, C(255, 255, 255) } }
@@ -413,20 +578,11 @@ local function recepcao(raiz)
 		local x = Criaturas.NIVEIS[n]
 		table.insert(niveis, { x.nome .. ": " .. x.explica, 0.18, x.cor, n, "GothamBold", true })
 	end
-	placa(pasta, "Niveis", V(15, 9, 0.3), CFrame.lookAt(V(25, 7, 29.7), V(25, 7, 0)), C(16, 18, 22), niveis, true)
+	placa(pasta, "Niveis", V(15, 9, 0.3), CFrame.lookAt(V(22, 6.6, 29.7), V(22, 6.6, 0)), C(16, 18, 22), niveis, true)
 
 	placa(pasta, "TituloArquivo", V(16, 3, 0.4), CFrame.lookAt(V(39.6, 12, 0), V(0, 12, 0)), PRETO, {
 		{ "ARQUIVO PROIBIDO", 0.95, C(190, 120, 255) },
 	}, true)
-
-	-- balcão do Estagiário
-	parte(pasta, "Balcao", V(12, 3.4, 3), V(22, 1.7, -18), C(74, 52, 38), "WoodPlanks")
-	parte(pasta, "Tampo", V(12.6, 0.3, 3.6), V(22, 3.5, -18), C(50, 36, 28), "Wood")
-	local est = parte(pasta, "Estagiario", V(2, 5, 2), CFrame.lookAt(V(22, 2.5, -22), V(22, 2.5, 0)), PRETO, "Plastic", { Transparency = 1, CanCollide = false })
-	aviso(est, "Conversar").ObjectText = "O Estagiário"
-	for _, q in { V(-30, 0, -24), V(-27, 0, -25), V(34, 0, 22) } do
-		parte(pasta, "Caixa", V(3, 3, 3), q + V(0, 1.5, 0), C(94, 72, 44), "WoodPlanks")
-	end
 end
 
 local function arquivo(raiz)
