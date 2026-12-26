@@ -545,7 +545,11 @@ const GAME_LIST = [
   { id: 'bolinha-gulosa', name: 'Bolinha Come-Come', mount: mountBolinhaGulosa, thumb: thumbGulosa,
     tags: ['Arraste', 'Modo infinito', 'Missões'], acc: '#ff9f43', short: 'Coma e cresça',
     desc: 'Coma as menores e cresça do prato até o parque, onde mora a Bolona, ou jogue o modo Infinito até engolir o espaço inteiro. Fuja das bravas, dê arrancadas, esconda-se nas moitas e cumpra missões para ganhar visuais.',
-    rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] }
+    rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] },
+  { id: 'suba-pelos-trem', name: 'Suba pelos Trem', mount: mountSubaPelosTrem, thumb: thumbTrem,
+    tags: ['3D', 'Corrida', 'Sem fim'], acc: '#ff5a4e', short: 'Pule de trem em trem', isNew: true,
+    desc: 'Corra pelos trilhos, suba nos trens e pule de um para o outro. Bateu no trem, acabou. Tropeçou duas vezes, o guarda pega. Moedas liberam personagens.',
+    rec: () => ['Recorde', readNum('trem.best') + ' pontos'] }
 ];
 const GAME_BY_ID = {};
 GAME_LIST.forEach(g => { GAME_BY_ID[g.id] = g; });
@@ -797,6 +801,42 @@ function thumbGulosa(c) {
   blob(320, 175, 52, '#ffd23f');
   // boca aberta da bolinha gulosa
   g.fillStyle = '#6a1428'; g.beginPath(); g.ellipse(320, 192, 13, 10, 0, 0, 7); g.fill();
+}
+
+function thumbTrem(c) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, cx = W / 2, hy = H * .36;
+  const poly = (f, ...p) => { g.fillStyle = f; g.beginPath(); p.forEach(q => g.lineTo(q[0], q[1])); g.closePath(); g.fill(); };
+  const sky = g.createLinearGradient(0, 0, 0, hy); sky.addColorStop(0, '#2f8fe6'); sky.addColorStop(1, '#ffd9a8'); g.fillStyle = sky; g.fillRect(0, 0, W, hy);
+  g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(W * .74, hy * .5, 24, 0, 7); g.fill();
+  // cidade ao fundo e chão dos trilhos
+  for (let i = 0; i < 18; i++) { const h = 30 + (i * 37) % 62; g.fillStyle = ['#c97f6b', '#8fa9c4', '#e0b070'][i % 3]; g.fillRect(i * W / 18, hy - h, W / 18 + 1, h); g.fillStyle = 'rgba(255,240,190,.7)'; for (let k = 0; k < h / 18 - 1; k++) g.fillRect(i * W / 18 + 9, hy - h + 9 + k * 18, 7, 8); }
+  g.fillStyle = '#8a7f73'; g.fillRect(0, hy, W, H - hy);
+  for (let k = 0; k < 9; k++) { const t = Math.pow(k / 8, 2), y = hy + 6 + t * (H - hy); g.fillStyle = '#65483a'; g.fillRect(0, y, W, 3 + t * 12); }
+  for (const x of [-1.27, -.73, -.27, .27, .73, 1.27]) poly('#d5dae2', [cx + x * 14, hy], [cx + x * 14 + 2, hy], [cx + x * 330 + 6, H], [cx + x * 330 - 6, H]);
+  // trem visto de cima e de frente: teto comprido e a cara com vidro e faróis
+  const trem = (x, y, w, col, faixa, back) => {
+    const h = w * 1.02, bx = cx + (x - cx) * back, by = hy + (y - hy) * back * .55, bw = w * back;
+    poly('rgba(20,18,40,.3)', [x - w * .62, y + h], [x + w * .62, y + h], [bx + bw * .6, by + bw], [bx - bw * .6, by + bw]);
+    const e = x > cx ? -1 : 1; poly(faixa, [x + e * w / 2, y + h * .1], [bx + e * bw / 2, by], [bx + e * bw / 2, by + bw], [x + e * w / 2, y + h]);
+    poly('#aab3bf', [x - w / 2, y + 6], [x + w / 2, y + 6], [bx + bw / 2, by], [bx - bw / 2, by]);
+    poly('#8b95a3', [x - w * .2, y + 4], [x + w * .2, y + 4], [bx + bw * .2, by + 2], [bx - bw * .2, by + 2]);
+    g.fillStyle = col; g.beginPath(); g.roundRect(x - w / 2, y, w, h, w * .14); g.fill();
+    g.fillStyle = '#1d222b'; g.beginPath(); g.roundRect(x - w * .4, y + h * .16, w * .8, h * .36, w * .06); g.fill();
+    g.fillStyle = '#8fd2ee'; g.fillRect(x - w * .36, y + h * .2, w * .34, h * .28); g.fillRect(x + w * .02, y + h * .2, w * .34, h * .28);
+    g.fillStyle = faixa; g.fillRect(x - w / 2, y + h * .6, w, h * .1);
+    for (const s of [-1, 1]) { g.fillStyle = '#fff6cf'; g.beginPath(); g.arc(x + s * w * .32, y + h * .82, w * .08, 0, 7); g.fill(); }
+  };
+  trem(cx + 34, hy + 8, 66, '#23a566', '#f6fff0', .5);
+  trem(cx - 178, hy + 62, 168, '#e2382f', '#ffe9c9', .3);
+  trem(cx + 206, hy + 78, 176, '#1f78d1', '#ffd23c', .3);
+  // moedas no caminho do pulo e o personagem no ar, de costas
+  for (let i = 0; i < 6; i++) { const t = i / 5, x = cx - 120 + t * 280, y = hy + 26 - Math.sin(t * Math.PI) * 100 + t * 8; if (i === 2 || i === 3) continue; g.fillStyle = '#b8740f'; g.beginPath(); g.arc(x, y + 3, 13, 0, 7); g.fill(); g.fillStyle = '#ffcf3a'; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); g.fillStyle = '#ffe58a'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); }
+  const px = cx + 14, py = hy - 34, L = (w, col, ...p) => { g.lineCap = g.lineJoin = 'round'; g.lineWidth = w; g.strokeStyle = col; g.beginPath(); p.forEach(q => g.lineTo(px + q[0], py + q[1])); g.stroke(); };
+  L(19, '#2d4a8a', [-9, 44], [-34, 62], [-52, 44]); L(19, '#2d4a8a', [9, 44], [32, 58], [28, 86]); L(16, '#ffffff', [-52, 42], [-58, 34]); L(16, '#ffffff', [28, 88], [40, 90]);
+  L(16, '#ff7a1f', [-20, 6], [-48, -8], [-56, -34]); L(16, '#ff7a1f', [20, 6], [48, 14], [66, -4]);
+  g.fillStyle = '#e8a878'; g.beginPath(); g.arc(px - 57, py - 40, 9, 0, 7); g.arc(px + 70, py - 9, 9, 0, 7); g.fill();
+  g.fillStyle = '#ff7a1f'; g.beginPath(); g.roundRect(px - 26, py - 8, 52, 56, 18); g.fill(); g.fillStyle = '#2fb7a8'; g.beginPath(); g.roundRect(px - 19, py - 2, 38, 42, 13); g.fill(); g.fillStyle = '#25988c'; g.beginPath(); g.roundRect(px - 13, py + 17, 26, 16, 6); g.fill();
+  g.fillStyle = '#e8a878'; g.beginPath(); g.arc(px, py - 28, 25, 0, 7); g.fill(); g.fillStyle = '#e0322f'; g.beginPath(); g.arc(px, py - 33, 26, Math.PI * .95, Math.PI * 2.05); g.fill(); g.beginPath(); g.ellipse(px, py - 27, 19, 8, 0, 0, 7); g.fill();
 }
 
 function thumbBairro(c) {

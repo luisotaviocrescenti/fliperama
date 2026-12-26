@@ -11,8 +11,9 @@ Os jogos de hoje:
 - **Torre Bamba.** Um bloco vai e volta em cima da torre e um toque solta. O que sobra para fora é cortado e cai. Acertar em cheio dá "Perfeito!" com som subindo de tom, e a partir do terceiro seguido o bloco ganha tamanho de volta. O céu muda de cor conforme a torre sobe, até virar noite estrelada.
 - **Pulo do Sapo.** Um toque pula para a próxima fileira de vitórias-régias, que andam com a correnteza. A folha em que o sapo está afunda se ele demorar, e a correnteza leva quem chega na margem. Moedas nas folhas liberam o sapo rosa (30) e o dourado (100), escolhidos no menu.
 - **Bolinha Come-Come.** Segure e arraste (ou use as setas) para guiar a bolinha; no celular, um manche e um botão de arrancada ficam por cima da tela do jogo, meio transparentes: as menores fogem e viram comida, as maiores, de sobrancelha brava, vêm atrás de você. São quatro cenários: Prato, Toalha de piquenique, Gramado e Parque. Quando a bolinha fica 3 vezes maior, a câmera abre e mostra que ela estava num lugar 3 vezes maior. No Parque mora a Bolona, e comer ela é a vitória. Também tem combo (comer várias seguidas faz crescer mais), arrancada (toque duplo, um segundo dedo na tela ou Espaço, que gasta um pouquinho do tamanho), folhas e moitas onde as bravas não te veem, carrapichos que espetam quem é grande, bravas que comem as outras, bolinhas rápidas, dorminhocas e douradas, setas na borda da tela apontando quem vem de fora, música e botão de som (ou a tecla M). No menu do jogo dá para escolher o modo (Aventura, 2 minutos contra o relógio ou Infinito), a dificuldade (Fácil, Normal ou Difícil) e o visual da bolinha. Os visuais são liberados com estrelas, que vêm das missões, da bolinha dourada e da vitória. No Infinito são 3 vidas (cada cenário novo devolve uma perdida) e nove cenários, do Prato ao Espaço inteiro (depois do Parque vêm Cidade, Planeta Terra, Sistema Solar e Galáxia); quem engole 100% do espaço zera o jogo e ganha a Bolinha Campeã, com a listra dourada e arco-íris de verdadeiro vencedor. Aventura e 2 minutos têm um recorde por dificuldade, e o Infinito tem um só. No Fácil e no Normal, as bravas são menos e mais lentas e você tem alguns segundos de proteção no começo.
+- **Suba pelos Trem.** Corrida sem fim em 3D nos trilhos da cidade: suba nos trens pela rampa e pule de um teto para o outro. Bater de frente num trem acaba a partida; tropeçar ou raspar na lateral chama o guarda, e tropeçar de novo com ele perto faz ele pegar o personagem. Pulos seguidos de trem em trem valem cada vez mais pontos. Tem ímã, super tênis e escudo, dia, pôr do sol e noite, e quatro personagens liberados com moedas. A primeira partida começa com um tutorial. O 3D é WebGL, sem biblioteca de fora, e o caminho é sorteado sempre deixando uma saída. Nome, personagens e desenhos são originais.
 
-Os três últimos são jogos em pé, desenhados num canvas só (menu, placar, loja e fim de jogo ficam dentro do desenho), e no menu ficam jogando sozinhos até alguém tocar.
+Torre Bamba, Pulo do Sapo e Bolinha Come-Come são jogos em pé, desenhados num canvas só (menu, placar, loja e fim de jogo ficam dentro do desenho), e no menu ficam jogando sozinhos até alguém tocar.
 
 Os recordes e as configurações ficam salvos no navegador de quem joga.
 
@@ -24,7 +25,7 @@ Com o GitHub Pages ligado (Settings > Pages, publicando a partir de um branch, p
 
 ## Como os arquivos se juntam
 
-Cada jogo tem o seu arquivo: `cobrinha.html`, `pega-pega.html`, `abismo.html`, `bairro-turbo.html`, `torre-bamba.html`, `pulo-do-sapo.html`, `bolinha-gulosa.html`. O `hub.html` é o gabinete com o menu. O `build.js` junta tudo:
+Cada jogo tem o seu arquivo: `cobrinha.html`, `pega-pega.html`, `abismo.html`, `bairro-turbo.html`, `torre-bamba.html`, `pulo-do-sapo.html`, `bolinha-gulosa.html`, `suba-pelos-trem.html`. O `hub.html` é o gabinete com o menu. O `build.js` junta tudo:
 
 ```
 node build.js
@@ -50,9 +51,10 @@ node harness3.js
 node harness5.js
 node harness6.js
 node harness7.js
+node harness8.js
 ```
 
-O primeiro passa pelos cinco modos da Cobrinha e pelas configurações. O segundo testa esconderijos do Pega-pega contra o pegador. O terceiro confere no Abismo se os cartões e a saída são alcançáveis, as portas, o tiro, os monstros e a luta com a Rainha (porta trancada, ataques, saída liberada depois que ela cai). Ele desenha cada quadro também, então demora cerca de um minuto. O quarto passa pelo Bairro Turbo: trânsito rodando, andar e dirigir, as quatro missões, a guarda chegando e desistindo, pegar arma, derrubar gangue, desmaiar e o procurado com 5 estrelas e 5 viaturas. O `harness7.js` testa os três joguinhos de um toque: acerto em cheio e corte na Torre Bamba, folhas, moedas, afundar e splash no Pulo do Sapo, comer, ser engolido, menu, cenários, combo, arrancada, carrapichos, esconderijos, missões, modo 2 minutos e a Bolona na Bolinha Come-Come (e que ela não volta a crescer sem fim, nem em 8 minutos de demonstração), e os recordes salvos de cada um.
+O primeiro passa pelos cinco modos da Cobrinha e pelas configurações. O segundo testa esconderijos do Pega-pega contra o pegador. O terceiro confere no Abismo se os cartões e a saída são alcançáveis, as portas, o tiro, os monstros e a luta com a Rainha (porta trancada, ataques, saída liberada depois que ela cai). Ele desenha cada quadro também, então demora cerca de um minuto. O quarto passa pelo Bairro Turbo: trânsito rodando, andar e dirigir, as quatro missões, a guarda chegando e desistindo, pegar arma, derrubar gangue, desmaiar e o procurado com 5 estrelas e 5 viaturas. O `harness7.js` testa os três joguinhos de um toque: acerto em cheio e corte na Torre Bamba, folhas, moedas, afundar e splash no Pulo do Sapo, comer, ser engolido, menu, cenários, combo, arrancada, carrapichos, esconderijos, missões, modo 2 minutos e a Bolona na Bolinha Come-Come (e que ela não volta a crescer sem fim, nem em 8 minutos de demonstração), e os recordes salvos de cada um. O `harness8.js` testa o Suba pelos Trem: tutorial, batida, guarda, barreiras, escudo, moedas, toque e pausa, e joga 40 pistas sorteadas até 4000 m para conferir que sempre existe caminho.
 
 O `harness2.js` foi escrito para a primeira versão do Pega-pega e não roda sozinho com a atual. Ele continua aqui porque o `harness3.js` usa a preparação dele.
 
