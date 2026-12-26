@@ -1205,7 +1205,7 @@ canvas { display: block; width: 100%; height: auto; }
 </style></template>
 <template id="html-bolinha-gulosa"><main class="wrap">
   <div class="fit" id="fit">
-    <div class="stage" id="stage" tabindex="0" aria-label="Bolinha Gulosa. Segure e arraste, use as setas ou, no celular, o manche na tela para guiar a bolinha. Toque duas vezes, aperte Espaço ou o botão Arrancada para dar um impulso. A tecla M liga e desliga o som.">
+    <div class="stage" id="stage" tabindex="0" aria-label="Bolinha Come-Come. Segure e arraste, use as setas ou, no celular, o manche na tela para guiar a bolinha. Toque duas vezes, aperte Espaço ou o botão Arrancada para dar um impulso. A tecla M liga e desliga o som.">
       <canvas id="cv" width="720" height="1280" aria-hidden="true"></canvas>
     </div>
     <div class="pad off" id="pad">
@@ -7827,6 +7827,7 @@ const FONT='"Lilita One",Nunito,sans-serif',SMALL=n=>'800 '+n+'px Nunito,sans-se
   // recordes e escolhas guardados no navegador (o menu do fliperama lê gulosa.best)
   const KEYS = { gulosa: 'gulosa.best', gulosaF: 'gulosa.best.facil', gulosaD: 'gulosa.best.dificil',
     gulosaT: 'gulosa.tempo', gulosaTF: 'gulosa.tempo.facil', gulosaTD: 'gulosa.tempo.dificil',
+    gulosaI: 'gulosa.infinito', vencedor: 'gulosa.vencedor',
     nivel: 'gulosa.nivel', modo: 'gulosa.modo', estrelas: 'gulosa.estrelas', visual: 'gulosa.visual', feitas: 'gulosa.feitas', mudo: 'gulosa.mudo' };
   const num = k => { try { return parseInt(localStorage.getItem(k) || '0', 10) || 0; } catch (e) { return 0; } };
   const save = {};
@@ -7875,16 +7876,22 @@ function overlay(c,s,G){
  G.festa(c,s)}
 
 
-/* ---------------- BOLINHA GULOSA ---------------- */
+/* ---------------- BOLINHA COME-COME ---------------- */
 const PAL=['#ff5a4e','#3ec6ff','#7be36a','#ff9f1c','#b98cff','#ff7fc4','#2dd4bf','#8fd14f'];
 // cenários: em cada um a bolinha precisa ficar 3 vezes maior; aí a câmera abre e mostra um lugar 3 vezes maior em volta
 const FASES=[
  {n:'Prato',em:'no Prato',bpm:112,tr:0,lead:'square'},
  {n:'Toalha de piquenique',em:'na Toalha de piquenique',bpm:118,tr:2,lead:'triangle'},
  {n:'Gramado',em:'no Gramado',bpm:124,tr:5,lead:'square'},
- {n:'Parque',em:'no Parque',bpm:132,tr:7,lead:'triangle'}];
+ {n:'Parque',em:'no Parque',bpm:132,tr:7,lead:'triangle'},
+ // daqui para baixo só no modo Infinito
+ {n:'Cidade',em:'na Cidade',bpm:134,tr:3,lead:'square'},
+ {n:'Planeta Terra',em:'no Planeta Terra',bpm:136,tr:5,lead:'triangle'},
+ {n:'Sistema Solar',em:'no Sistema Solar',bpm:138,tr:8,lead:'triangle'},
+ {n:'Galáxia',em:'na Galáxia',bpm:142,tr:10,lead:'square'},
+ {n:'Espaço inteiro',em:'no Espaço inteiro',bpm:148,tr:12,lead:'triangle'}];
 // no Parque a bolinha para de crescer em 6 vezes o tamanho do começo: dali em diante só falta comer a Bolona
-const BASE=18,ARENA=850,CRESCE=3,LAST=FASES.length-1,CAP=78,CHEFE=3.3,TETO=6;
+const BASE=18,ARENA=850,CRESCE=3,LAST=3,LASTINF=FASES.length-1,CAP=78,CHEFE=3.3,TETO=6,VIDAS=3;
 const escala=k=>Math.pow(CRESCE,k);
 // dificuldade: parte das bolinhas que nascem maiores, quanto as bravas perseguem e correm, quanto as pequenas fogem,
 // segundos de proteção no começo e quanto uma brava precisa cobrir você para engolir
@@ -7893,11 +7900,16 @@ const NIVEIS=[
  {n:'Normal',key:'gulosa',tkey:'gulosaT',big:.18,ch:220,cw:.7,bs:105,ss:90,fl:160,fw:.6,grace:2,deep:.6},
  {n:'Difícil',key:'gulosaD',tkey:'gulosaTD',big:.34,ch:360,cw:1.4,bs:165,ss:120,fl:260,fw:1.2,grace:0,deep:.3}];
 const nivel=()=>NIVEIS[(save.nivel||2)-1]||NIVEIS[1];
-const recKey=()=>save.modo?nivel().tkey:nivel().key;
+const recKey=()=>save.modo===2?'gulosaI':save.modo?nivel().tkey:nivel().key;
+// no Infinito os tamanhos passam de bilhões: 1.234.567 vira "1,2 mi"
+const fmt=n=>{for(const[v,u]of[[1e9,' bi'],[1e6,' mi']])if(n>=v)return(n/v).toFixed(n<v*100?1:0).replace('.',',')+u;return String(n)};
 // visuais da bolinha: liberados quando você junta estrelas
 const VISUAIS=[{n:'Clássica',c:'#ffd23f',p:0},{n:'Morango',c:'#ff5a6e',p:3,acc:'morango'},{n:'Festa',c:'#3ec6ff',p:6,acc:'festa'},
- {n:'Estilosa',c:'#ff9f1c',p:10,acc:'oculos'},{n:'Rainha',c:'#b98cff',p:15,acc:'coroa'}];
-const visual=()=>VISUAIS[save.visual|0]||VISUAIS[0];
+ {n:'Estilosa',c:'#ff9f1c',p:10,acc:'oculos'},{n:'Rainha',c:'#b98cff',p:15,acc:'coroa'},
+ // prêmio de quem zera o modo Infinito: cor de espaço, com a listra dourada e arco-íris de verdadeiro vencedor
+ {n:'Campeã',c:'#35208a',p:0,premio:true,acc:'campea'}];
+const PREMIO=VISUAIS.length-1,liberado=v=>v.premio?save.vencedor>0:(save.estrelas|0)>=v.p;
+const visual=()=>{const v=VISUAIS[save.visual|0];return v&&liberado(v)?v:VISUAIS[0]};
 // missões: as 3 primeiras que faltam aparecem no menu; cumprir dá estrelas
 const MISSOES=[
  {t:'Coma 15 bolinhas numa partida',e:1,ok:r=>r.comeu>=15},
@@ -7913,7 +7925,9 @@ const MISSOES=[
  {t:'No modo 2 minutos, chegue no Gramado',e:2,ok:r=>r.tempo&&r.fase>=2},
  {t:'Chegue no Parque',e:3,ok:r=>r.fase>=3},
  {t:'Coma 60 bolinhas numa partida',e:2,ok:r=>r.comeu>=60},
- {t:'Vença a Bolona',e:5,ok:r=>r.venceu}];
+ {t:'Vença a Bolona',e:5,ok:r=>r.venceu},
+ {t:'No modo Infinito, chegue no Sistema Solar',e:3,ok:r=>r.fase>=6},
+ {t:'Zere o modo Infinito',e:10,ok:r=>r.zerou}];
 const ativas=()=>{const a=[];for(let i=0;i<MISSOES.length&&a.length<3;i++)if(!((save.feitas|0)&(1<<i)))a.push(i);return a};
 // linha escolhida no menu pelo teclado ou pela alavanca (fica fora da partida de demonstração, que reinicia sozinha)
 const ui={row:1,kb:false,msg:null};
@@ -7922,9 +7936,9 @@ const Gulosa={key:'gulosa',
  init(auto){const s={p:{x:0,y:0,r:BASE,dr:BASE,vx:0,vy:0,kx:0,ky:0,mouth:0,gulp:0,hurt:0,dash:0,cd:0,sx:0,trail:[]},
    dir:{x:0,y:0,m:0},b:[],parts:[],pops:[],zoom:1.15,score:0,look:{x:1,y:0},k:0,trans:1,shake:0,combo:0,comboT:0,
    toasts:[],banner:auto?null:{t:0,k:0},hidden:null,confetti:[],decos:[],moitas:[],spikes:[],
-   tempo:!auto&&save.modo===1,timeLeft:120,ouroT:25+R()*15,downT:-9,tapEnd:-9,
-   run:{comeu:0,combo:0,arranc:0,escondeu:false,ouro:0,fase:0,espetou:0,bravas:0,venceu:false,estrelas:0,tempo:false}};
-  s.run.tempo=s.tempo;
+   tempo:!auto&&save.modo===1,inf:!auto&&save.modo===2,vidas:VIDAS,livre:0,fim:null,timeLeft:120,ouroT:25+R()*15,downT:-9,tapEnd:-9,
+   run:{comeu:0,combo:0,arranc:0,escondeu:false,ouro:0,fase:0,espetou:0,bravas:0,venceu:false,zerou:false,estrelas:0,tempo:false}};
+  s.run.tempo=s.tempo;s.last=s.inf?LASTINF:LAST;
   Gulosa.fase(s);
   for(let i=0;i<CAP;i++)Gulosa.spawn(s,false);
   s.score=Gulosa.mass(s);return s},
@@ -7938,6 +7952,11 @@ const Gulosa={key:'gulosa',
     if(Math.abs(x)<inner+r&&Math.abs(y)<inner+r)continue;if(Math.hypot(x-p.x,y-p.y)<dmin+r)continue;
     if(usado.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+r+S))continue;const o={x,y,r};usado.push(o);return o}return null};
   const d=[],add=(t,n,a,b)=>{for(let i=0;i<n;i++){const q=livre(S*(a+R()*(b-a)),0);if(q)d.push({t,x:q.x,y:q.y,r:q.r,rot:R()*TAU,ph:R()})}};
+  if(k===8){add('galaxia',12,3,7)}
+  if(k===7){add('nebula',9,4,8);add('galaxia',2,2,3)}
+  if(k===6){add('sol',1,10,10);add('planeta',10,2,5)}
+  if(k===5){add('ilha',10,4,8)}
+  if(k===4){add('predio',16,2.6,4.2);add('canteiro',4,3,4)}
   if(k===3){for(let i=0;i<2;i++){const w=S*3.2,a=(R()-.5)*A*1.2,b=(R()-.5)*A*1.2,m=(R()-.5)*A;
     d.push(i?{t:'trilha',x0:a,y0:-A,cx:m,cy:0,x1:b,y1:A,w}:{t:'trilha',x0:-A,y0:a,cx:0,cy:m,x1:A,y1:b,w})}
    add('lago',1,12,14);add('banco',5,2.4,2.8);add('canteiro',7,3,4.5)}
@@ -7947,13 +7966,13 @@ const Gulosa={key:'gulosa',
   for(let i=0;i<7;i++){const q=livre(S*(2.2+R()),S*6);if(q)s.moitas.push({x:q.x,y:q.y,r:q.r,ph:R()*TAU})}
   for(let i=0;i<6;i++){const q=livre(S*1.25,S*8);if(q)s.spikes.push({x:q.x,y:q.y,r:q.r,ph:R()*TAU})}
   s.decos[k]=d;
-  if(k===LAST)Gulosa.spawn(s,false,null,'chefe')},
+  if(k===LAST&&!s.inf)Gulosa.spawn(s,false,null,'chefe')},
  // tamanhos fixos por cenário (não seguem mais o tamanho da bolinha) e sempre nascendo fora da tela, longe de você
  spawn(s,far,o,kind){const p=s.p,D=nivel(),S=s.S,k=s.k,A=s.A;let r,kd=kind||'n';
   if(kd==='ouro')r=S*.55;
   else if(kd==='chefe')r=S*CHEFE;
-  else{const roll=R(),big=Math.min(.5,D.big+.03*k);
-   r=roll<big?S*(1.7+R()*(k<LAST?1.9:1.3)):roll<big+.24?S*(.95+R()*.65):S*(.3+R()*.55);
+  else{const roll=R(),big=Math.min(.5,D.big+.03*Math.min(k,3));
+   r=roll<big?S*(1.7+R()*(k<s.last?1.9:1.3)):roll<big+.24?S*(.95+R()*.65):S*(.3+R()*.55);
    if(k>=1&&r<S*.9&&R()<.15)kd='rapida';else if(k>=2&&r>S*.9&&R()<.2)kd='dorme'}
   const vz=Gulosa.zoomAlvo(s)*(s.trans<1?.55:1),hw=W/2/vz+r+30,hh=H/2/vz+r+30,dmin=kd==='chefe'?A*.6:p.r+r+S*6;
   let x=0,y=0,ok=false;
@@ -7967,22 +7986,22 @@ const Gulosa={key:'gulosa',
  renasce(s,b){if(s.b.filter(e=>!e.del&&!e.gone).length>CAP){b.del=true;return}Gulosa.spawn(s,true,b)},
  down(s,x,y){if(Gulosa.somTap(s,x,y))return;if(s.t-s.tapEnd<.3)Gulosa.action(s);s.downT=s.t;Gulosa.move(s,x,y,true)},
  setNivel(i){i=clamp(i,0,2);if((save.nivel||2)-1===i)return;save.nivel=i+1;persist();Gulosa.key=NIVEIS[i].key;beep(880,.08)},
- setModo(i){i=clamp(i,0,1);if((save.modo|0)===i)return;save.modo=i;persist();beep(880,.08)},
- setVisual(i){const v=VISUAIS[i];if((save.estrelas|0)<v.p){ui.msg={txt:'Junte '+v.p+' estrelas para liberar',t:0};beep(200,.1,'square',.04);return}
+ setModo(i){i=clamp(i,0,2);if((save.modo|0)===i)return;save.modo=i;persist();beep(880,.08)},
+ setVisual(i){const v=VISUAIS[i];if(!liberado(v)){ui.msg={txt:v.premio?'Zere o modo Infinito para liberar':'Junte '+v.p+' estrelas para liberar',t:0};beep(200,.1,'square',.04);return}
   if((save.visual|0)===i)return;save.visual=i;persist();beep(880,.08)},
  mute(){save.mudo=save.mudo?0:1;persist();if(!save.mudo)beep(880,.08)},
  somTap(s,x,y){if(Math.hypot(x-28,y-30)>24)return false;Gulosa.mute();return true},
  menuTap(s,x,y){if(Gulosa.somTap(s,x,y))return true;
-  if(y>=200&&y<=240){Gulosa.setModo(x<W/2?0:1);ui.row=0;return true}
+  if(y>=200&&y<=240){const i=Math.floor((x-15)/110);if(i>=0&&i<=2){Gulosa.setModo(i);ui.row=0;return true}}
   if(y>=270&&y<=310){const i=Math.floor((x-15)/110);if(i>=0&&i<=2){Gulosa.setNivel(i);ui.row=1;return true}}
-  if(y>=336&&y<=414){const i=Math.round((x-52)/64);if(i>=0&&i<VISUAIS.length){Gulosa.setVisual(i);ui.row=2;return true}}
+  if(y>=336&&y<=414){const i=Math.round((x-38)/57);if(i>=0&&i<VISUAIS.length){Gulosa.setVisual(i);ui.row=2;return true}}
   return false},
  menuKey(s,code){const v={ArrowUp:-1,KeyW:-1,ArrowDown:1,KeyS:1}[code],h={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1}[code];
   if(!v&&!h)return false;ui.kb=true;
   if(v){ui.row=clamp(ui.row+v,0,2);beep(660,.05);return true}
   if(ui.row===0)Gulosa.setModo((save.modo|0)+h);
   else if(ui.row===1)Gulosa.setNivel((save.nivel||2)-1+h);
-  else{let i=(save.visual|0)+h;while(i>=0&&i<VISUAIS.length&&(save.estrelas|0)<VISUAIS[i].p)i+=h;if(i>=0&&i<VISUAIS.length)Gulosa.setVisual(i);else beep(200,.08,'square',.03)}
+  else{let i=(save.visual|0)+h;while(i>=0&&i<VISUAIS.length&&!liberado(VISUAIS[i]))i+=h;if(i>=0&&i<VISUAIS.length)Gulosa.setVisual(i);else beep(200,.08,'square',.03)}
   return true},
  move(s,x,y,held){if(!held)return;const dx=x-W/2,dy=y-H/2,l=Math.hypot(dx,dy)||1;s.dir={x:dx/l,y:dy/l,m:Math.min(1,l/70)}},
  up(s){s.dir.m=0;if(s.t-s.downT<.22)s.tapEnd=s.t},downOnStart:1,
@@ -7990,7 +8009,7 @@ const Gulosa={key:'gulosa',
  // manche do celular: x e y de -1 a 1; perto do meio a bolinha para, e quanto mais longe, mais rápido
  stick(s,x,y){const l=Math.hypot(x,y);if(l<.15){s.dir={x:s.dir.x,y:s.dir.y,m:0};return}s.dir={x:x/l,y:y/l,m:Math.min(1,.3+.7*(l-.15)/.65)}},
  // arrancada: um impulso curto que gasta um pouquinho do tamanho
- action(s){const p=s.p;if(s.dead||p.cd>0)return;
+ action(s){const p=s.p;if(s.dead||s.fim||p.cd>0)return;
   p.dash=.26;p.cd=.7;if(p.r>s.S*.85)p.r=Math.sqrt(p.r*p.r*.97);
   const d=s.dir.m>.05?s.dir:s.look,sp=250*s.sc*Math.pow(s.S/p.r,.33)*2.6;p.vx=d.x*sp;p.vy=d.y*sp;
   for(let i=0;i<8;i++){const a=Math.atan2(-d.y,-d.x)+(R()-.5)*1.2,v=(80+R()*120)*s.sc;s.parts.push({x:p.x-d.x*p.r,y:p.y-d.y*p.r,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.35,r:p.r*.12+s.sc,c:'#fff7e2'})}
@@ -8006,7 +8025,8 @@ const Gulosa={key:'gulosa',
   if(s.tg){const d=Math.hypot(s.tg.x-p.x,s.tg.y-p.y)||1;tx+=(s.tg.x-p.x)/d;ty+=(s.tg.y-p.y)/d;if(d<p.r*3&&p.cd<=0&&R()<.02)Gulosa.action(s)}
   tx-=Math.pow(p.x/A,5)*6;ty-=Math.pow(p.y/A,5)*6;const l=Math.hypot(tx,ty)||1;s.dir={x:tx/l,y:ty/l,m:1}},
  step(s,dt){const p=s.p,D=nivel(),S=s.S,sc=s.sc,A=s.A,play=s.mode==='play';
-  Gulosa.key=s.tempo?D.tkey:D.key;
+  if(s.fim){Gulosa.engoleTudo(s,dt);return}
+  Gulosa.key=s.inf?'gulosaI':s.tempo?D.tkey:D.key;
   s.trans=Math.min(1,s.trans+dt/2.4);s.shake=Math.max(0,s.shake-dt);
   if(s.comboT>0){s.comboT-=dt;if(s.comboT<=0)s.combo=0}
   if(s.banner&&(s.banner.t+=dt)>2.6)s.banner=null;
@@ -8058,7 +8078,7 @@ const Gulosa={key:'gulosa',
    // a boca abre quando tem comida na frente
    if(shy&&d<p.r*2.4+b.r){const f=-(dx*s.look.x+dy*s.look.y)/d;if(f>.35)open=Math.max(open,clamp(1-(d-p.r)/(p.r*1.4+b.r),0,1))}
    if(shy&&d<p.r)Gulosa.come(s,b);
-   else if(s.t>=D.grace&&s.trans>=.6&&mad&&d<b.r-p.r*D.deep)Gulosa.engolido(s,b)}
+   else if(s.t>=D.grace&&s.t>=s.livre&&s.trans>=.6&&mad&&d<b.r-p.r*D.deep)Gulosa.engolido(s,b)}
   p.mouth=lerp(p.mouth,open,Math.min(1,dt*12));
   Gulosa.brigas(s);Gulosa.espinhos(s);
   // de tempos em tempos aparece uma bolinha dourada, que vale uma estrela
@@ -8074,21 +8094,55 @@ const Gulosa={key:'gulosa',
  come(s,b){const p=s.p;s.combo=s.comboT>0?s.combo+1:1;s.comboT=1.4;
   // combo: cada uma comida na sequência faz crescer mais (até quase o dobro)
   const gain=b.r*b.r*.8*(1+.15*Math.min(6,s.combo-1))*(b.kind==='rapida'?1.5:1);
-  p.r=Math.sqrt(p.r*p.r+gain);if(s.k===LAST&&b.kind!=='chefe')p.r=Math.min(p.r,s.S*TETO);s.score=Math.max(s.score,Gulosa.mass(s));p.gulp=1;p.mouth=.15;
+  p.r=Math.sqrt(p.r*p.r+gain);if(s.k===s.last&&b.kind!=='chefe')p.r=Math.min(p.r,s.S*TETO);s.score=Math.max(s.score,Gulosa.mass(s));p.gulp=1;p.mouth=.15;
   for(let i=0;i<12;i++){const a=R()*TAU,v=(80+R()*180)*s.sc;s.parts.push({x:b.x,y:b.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.5+R()*.3,r:b.r*.18+2*s.sc,c:b.c})}
-  s.pops.push({x:b.x,y:b.y,t:0,txt:'+'+Math.max(1,Math.round(gain/10))});
+  s.pops.push({x:b.x,y:b.y,t:0,txt:'+'+fmt(Math.max(1,Math.round(gain/10)))});
   beep(520*Math.pow(2,Math.min(9,s.combo-1)/6),.07,'sine',.06);
   if(!s.auto){const r=s.run;r.comeu++;r.combo=Math.max(r.combo,s.combo);if(b.mad)r.bravas++;
    if(b.kind==='ouro'){r.ouro++;Gulosa.estrela(s,1,'Bolinha dourada!');arpejo([1046,1318,1568],.06,'sine')}}
   if(s.tg===b)s.tg=null;
   if(b.kind==='chefe'){b.del=true;Gulosa.vitoria(s);return}
   if(b.kind==='ouro')b.del=true;else Gulosa.renasce(s,b);
-  if(s.k<LAST&&p.r>=s.S*CRESCE)Gulosa.proxima(s)},
+  if(s.k<s.last&&p.r>=s.S*CRESCE)Gulosa.proxima(s);
+  else if(s.inf&&s.k===s.last&&p.r>=s.S*TETO-.01)Gulosa.comecaFim(s)},
  engolido(s,b){const p=s.p;b.r=Math.sqrt(b.r*b.r+p.r*p.r);b.bite=.7;s.eater=b;s.shake=.55;
   for(let i=0;i<18;i++){const a=R()*TAU,v=(90+R()*160)*s.sc;s.parts.push({x:p.x,y:p.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.5+R()*.4,r:p.r*.16+2*s.sc,c:visual().c})}
-  beep(240,.18,'square',.06,70);die(s,Gulosa,'Engolido!')},
+  beep(240,.18,'square',.06,70);
+  if(s.inf&&s.vidas>1){Gulosa.perdeVida(s);return}
+  s.vidas=0;die(s,Gulosa,'Engolido!')},
+ // no Infinito são 3 vidas: quem é engolido volta no mesmo cenário, no tamanho do começo dele, longe das bravas e protegido por 3 segundos
+ perdeVida(s){const p=s.p,A=s.A;s.vidas--;s.eater=null;s.livre=s.t+3;s.combo=0;s.comboT=0;s.hidden=null;
+  p.r=p.dr=s.S;let bd=-1,bx=0,by=0;
+  for(let i=0;i<40;i++){const x=(R()*2-1)*A*.85,y=(R()*2-1)*A*.85;let d=1e18;
+   for(const b of s.b)if(!b.del&&b.r>p.r*1.1)d=Math.min(d,Math.hypot(b.x-x,b.y-y)-b.r);
+   if(d>bd){bd=d;bx=x;by=y}}
+  Object.assign(p,{x:bx,y:by,vx:0,vy:0,kx:0,ky:0,dash:0,cd:0,hurt:0,trail:[]});
+  for(const b of s.b){b.chasing=false;b.alert=0}
+  s.toasts.unshift({txt:s.vidas>1?'Restam '+s.vidas+' vidas':'Última vida!',sub:'Você voltou no começo deste cenário',e:0,t:0})},
+ // fim do Infinito: a câmera mostra o espaço todo e a bolinha puxa e engole tudo o que existe
+ comecaFim(s){s.score=Math.max(s.score,Gulosa.mass(s));s.fim={t:0,r0:s.p.r,z:W/(s.A*3)};s.hidden=null;s.combo=0;s.banner=null;s.toasts=[];
+  s.p.hurt=0;s.p.trail=[];s.dir.m=0;arpejo([262,330,392,523,659,784],.14,'triangle',.06);beep(90,3.6,'sawtooth',.03,700)},
+ engoleTudo(s,dt){const p=s.p,F=s.fim,A=s.A;F.t+=dt;
+  const q=clamp((F.t-1.4)/3.2,0,1),e=q*q*(3-2*q),k=Math.min(1,dt*3);
+  p.r=p.dr=F.r0*Math.pow(A*1.46/F.r0,e);p.x=lerp(p.x,0,k);p.y=lerp(p.y,0,k);p.sx=0;p.vx=p.vy=p.kx=p.ky=0;s.look={x:0,y:1};
+  p.gulp=0;p.mouth=s.dead?0:clamp(F.t-.6,0,1);s.trans=1;s.zoom=lerp(s.zoom,F.z,Math.min(1,dt*3.5));s.shake=s.dead||F.t<1.2?0:.12;
+  // tudo entra rodando, como num redemoinho
+  for(const b of s.b){b.born+=dt;b.sleep=false;b.chasing=b.lost=false;const dx=p.x-b.x,dy=p.y-b.y,d=Math.hypot(dx,dy)||1,v=A*(.15+Math.max(0,F.t-.6)*.45);
+   b.x+=(dx/d*v+dy/d*v*.7)*dt;b.y+=(dy/d*v-dx/d*v*.7)*dt;if(d<p.r+b.r*.3)b.del=true}
+  s.b=s.b.filter(b=>!b.del);
+  s.moitas=s.moitas.filter(m=>Math.hypot(m.x-p.x,m.y-p.y)>p.r);s.spikes=s.spikes.filter(m=>Math.hypot(m.x-p.x,m.y-p.y)>p.r);
+  s.parts=[];s.pops=[];
+  if(s.toasts.length&&(s.toasts[0].t+=dt)>2.8)s.toasts.shift();
+  for(const c of s.confetti){c.x+=c.vx*dt;c.y+=c.vy*dt;c.vy+=(c.voa?0:120)*dt;c.rot+=c.vr*dt;if(c.y>H+20){c.y=-20;c.x=R()*W;c.vy=60+R()*140}}
+  if(!s.dead&&F.t>5)Gulosa.zerou(s)},
+ zerou(s){s.run.zerou=true;save.vencedor=(save.vencedor|0)+1;save.visual=PREMIO;persist();
+  for(let i=0;i<MISSOES.length;i++)if(!((save.feitas|0)&(1<<i))&&MISSOES[i].ok(s.run)){save.feitas=(save.feitas|0)|(1<<i);Gulosa.estrela(s,MISSOES[i].e,'Missão cumprida!',MISSOES[i].t)}
+  for(let i=0;i<110;i++)s.confetti.push({x:R()*W,y:-R()*400,vx:(R()-.5)*60,vy:60+R()*140,rot:R()*TAU,vr:(R()-.5)*10,voa:true,c:i%3?'hsl('+(i*37%360)+',95%,62%)':'#ffcf3a'});
+  arpejo([523,659,784,1046,784,1046,1318,1568,2093],.12);die(s,Gulosa,'VERDADEIRO VENCEDOR!',true)},
  // a bolinha passou de tamanho: a câmera abre e mostra o cenário seguinte em volta
  proxima(s){s.k++;Gulosa.fase(s);s.trans=0;
+  // no Infinito, cada cenário novo devolve uma vida perdida
+  if(s.inf&&s.vidas<VIDAS){s.vidas++;s.toasts.push({txt:'+1 vida!',sub:'',e:0,t:0})}
   if(!s.auto){s.run.fase=Math.max(s.run.fase,s.k);s.banner={t:0,k:s.k}}
   arpejo([523,659,784,1046],.1);
   for(const b of s.b)if(!b.del&&!b.gone&&b.r<s.S*.25)b.gone=.4;
@@ -8130,7 +8184,8 @@ const Gulosa={key:'gulosa',
  /* ---------- desenho ---------- */
  blob(c,b,r,t,tx,ty,mood,col,o){o=o||{};const n=r*(Gulosa._z||1)<10?14:28,lw=Math.max(2,r*.07);
   c.beginPath();for(let k=0;k<=n;k++){const a=k/n*TAU,w=r*(1+.035*Math.sin(a*4+t*5+b.ph)+.02*Math.sin(a*3-t*3));k?c.lineTo(Math.cos(a)*w,Math.sin(a)*w):c.moveTo(w,0)}
-  c.closePath();c.fillStyle=col;c.fill();c.lineWidth=Math.max(2,r*.08);c.strokeStyle='rgba(30,15,5,.55)';c.stroke();
+  c.closePath();c.fillStyle=col;c.fill();c.lineWidth=Math.max(2,r*.08);c.strokeStyle=o.acc==='campea'?'#ffcf3a':'rgba(30,15,5,.55)';c.stroke();
+  if(o.acc==='campea')Gulosa.listra(c,r,t);
   c.beginPath();c.ellipse(-r*.35,-r*.4,r*.32,r*.2,-.6,0,TAU);c.fillStyle='rgba(255,255,255,.45)';c.fill();
   if(o.acc==='morango'){c.fillStyle='#ffe9a8';for(const[sx,sy]of[[-.45,.15],[.45,.2],[0,.62],[-.3,.5],[.32,.52],[-.62,-.12],[.62,-.08],[0,-.62]]){c.beginPath();c.ellipse(sx*r,sy*r,r*.05,r*.08,sx,0,TAU);c.fill()}}
   const l=Math.hypot(tx,ty)||1,lx=tx/l,ly=ty/l,er=r*.22,ox=lx*r*.15,oy=ly*r*.12-r*.12;
@@ -8152,6 +8207,13 @@ const Gulosa={key:'gulosa',
   if(o.acc==='coroa'||o.acc==='chefe'){const big=o.acc==='chefe',w=r*(big?.9:.72),h=r*(big?.5:.42),y=-r*.8;c.beginPath();c.moveTo(-w/2,y);c.lineTo(-w/2,y-h);c.lineTo(-w/4,y-h*.55);c.lineTo(0,y-h*1.1);c.lineTo(w/4,y-h*.55);c.lineTo(w/2,y-h);c.lineTo(w/2,y);c.closePath();
    c.fillStyle='#ffcf3a';c.fill();c.lineWidth=Math.max(1.5,r*.05);c.strokeStyle='#8a5a00';c.stroke();circ(c,0,y-h*.35,r*.07,'#ff5a7a')}
   if(o.acc==='ouro'){const q=.6+.4*Math.sin(t*6+b.ph);c.save();c.translate(r*.62,-r*.62);c.scale(q,q);c.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,w=i%2?r*.08:r*.3;c.lineTo(Math.cos(a)*w,Math.sin(a)*w)}c.closePath();c.fillStyle='#fff';c.fill();c.restore()}},
+ // listra de verdadeiro vencedor: arco-íris correndo entre duas faixas douradas (recorta no contorno que o blob acabou de traçar)
+ listra(c,r,t){c.save();c.clip();
+  c.fillStyle='#fff';for(let i=0;i<12;i++){const a=i*2.4,q=r*(.5+.42*hash(i,3,1)),w=r*(.025+.03*hash(i,5,2));c.beginPath();c.arc(Math.cos(a)*q,Math.sin(a)*q,w,0,TAU);c.fill()}
+  c.rotate(.38);const h=r*.24,off=(t*.35%1)*h*7;
+  c.fillStyle='#ffcf3a';c.fillRect(-r*.36,-r*1.2,r*.72,r*2.4);c.fillStyle='#fff3b0';c.fillRect(-r*.33,-r*1.2,r*.04,r*2.4);c.fillRect(r*.29,-r*1.2,r*.04,r*2.4);
+  for(let i=-1;i<11;i++){c.fillStyle='hsl('+((((i%7)+7)%7)*51)+',95%,60%)';for(let j=-1;j<1;j++){const y=-r*1.2+i*h+off+j*h*7;if(j===-1&&i>6)continue;c.fillRect(-r*.24,y,r*.48,h+r*.01)}}
+  c.restore()},
  bolinha(c,s,b){const p=s.p,z=s.zoom,k=Math.min(1,b.born*4)*(b.gone?Math.max(0,b.gone/.4):1);if(k<=0)return;
   c.save();c.translate(b.x,b.y);c.scale(k,k);
   const mad=b.r>p.r*1.1,shy=b.r<p.r*.9,boss=b.kind==='chefe';
@@ -8163,8 +8225,9 @@ const Gulosa={key:'gulosa',
   else if(b.lost)txt(c,'?',0,-b.r*1.4,Math.max(b.r*.6,14/z),'#fff');
   if(boss)txt(c,'BOLONA',0,b.r*1.22,Math.max(b.r*.26,13/z),'#ffd23f');
   c.restore()},
- me(c,s){const p=s.p;if(s.dead&&!s.keep&&s.deadT>.25)return;const V=visual();
-  for(const q of p.trail){c.globalAlpha=(1-q.t/.25)*.3;circ(c,q.x,q.y,p.dr*(1-q.t*1.4),V.c)}c.globalAlpha=1;
+ me(c,s){const p=s.p;if(s.dead&&!s.keep&&s.deadT>.25)return;const V=s.fim?VISUAIS[PREMIO]:visual();
+  if(!s.dead&&!s.fim&&s.t<s.livre&&Math.sin(s.t*18)<-.2)return;
+  for(const q of p.trail){c.globalAlpha=(1-q.t/.25)*.3;circ(c,q.x,q.y,p.dr*(1-q.t*1.4),V.premio?'hsl('+(s.t*300+q.t*900)%360+',95%,62%)':V.c)}c.globalAlpha=1;
   c.save();c.translate(p.x,p.y);
   const sq=(s.dead&&!s.keep?Math.max(0,1-s.deadT*4):1)*(1+.1*Math.sin(p.gulp*Math.PI)),ang=Math.atan2(p.vy+p.ky,p.vx+p.kx);
   c.rotate(ang);c.scale(sq*(1+p.sx),sq*(1-p.sx*.6));c.rotate(-ang);
@@ -8181,17 +8244,17 @@ const Gulosa={key:'gulosa',
    c.rotate(m.ph);rr(c,-r*.88,-r*.88,r*1.76,r*1.76,r*.14);c.fillStyle='#8fd3f2';c.fill();c.lineWidth=r*.04;c.strokeStyle='#5aa6cc';c.stroke();
    c.setLineDash([r*.08,r*.06]);c.lineWidth=r*.025;c.strokeStyle='rgba(255,255,255,.8)';rr(c,-r*.74,-r*.74,r*1.48,r*1.48,r*.1);c.stroke();c.setLineDash([]);
    c.beginPath();c.moveTo(-r*.88,-r*.88);c.lineTo(r*.88,r*.88);c.lineWidth=r*.03;c.strokeStyle='rgba(40,90,120,.35)';c.stroke()}
-  else{ // moita (gramado) ou copa de árvore (parque)
-   const n=k===2?6:8,col=k===2?'#3f9a40':'#2f8037',hi=k===2?'#5cb94f':'#46a14a';
-   if(k===3){c.fillStyle='rgba(20,40,10,.25)';c.beginPath();c.ellipse(r*.15,r*.2,r*1.05,r*1.05,0,0,TAU);c.fill()}
+  else{ // moita (gramado), copa de árvore (parque e cidade), nuvem (Terra) ou nuvem de poeira (espaço)
+   const n=k===2?6:8,[col,hi]=[['#3f9a40','#5cb94f'],['#2f8037','#46a14a'],['#2f8037','#46a14a'],['#e3eefb','#ffffff'],['#6a5a8f','#8a78b5'],['#a0429a','#cf6cc4'],['#2f6fa8','#58a3dc']][k-2];
+   if(k===3||k===4){c.fillStyle='rgba(20,40,10,.25)';c.beginPath();c.ellipse(r*.15,r*.2,r*1.05,r*1.05,0,0,TAU);c.fill()}
    c.beginPath();for(let i=0;i<n;i++){const a=i/n*TAU+m.ph,x=Math.cos(a)*r*.45,y=Math.sin(a)*r*.45;c.moveTo(x+r*.56,y);c.arc(x,y,r*.56,0,TAU)}c.moveTo(r*.6,0);c.arc(0,0,r*.6,0,TAU);c.fillStyle=col;c.fill();
    c.beginPath();for(let i=0;i<n;i++){const a=i/n*TAU+m.ph+.3,x=Math.cos(a)*r*.38-r*.08,y=Math.sin(a)*r*.38-r*.1;c.moveTo(x+r*.2,y);c.arc(x,y,r*.2,0,TAU)}c.fillStyle=hi;c.fill();
    if(k===2){c.beginPath();for(let i=0;i<5;i++){const a=i*1.3+m.ph,x=Math.cos(a)*r*.55,y=Math.sin(a)*r*.5;c.moveTo(x+r*.06,y);c.arc(x,y,r*.06,0,TAU)}c.fillStyle='#e8413c';c.fill()}}
   c.restore()},
- carrapicho(c,sp,t){const r=sp.r;c.save();c.translate(sp.x,sp.y);c.rotate(sp.ph+t*.25);
+ carrapicho(c,sp,t,k){const r=sp.r,E=k>=5;c.save();c.translate(sp.x,sp.y);c.rotate(sp.ph+t*.25);
   c.beginPath();for(let i=0;i<14;i++){const a=i/14*TAU;c.moveTo(Math.cos(a-.13)*r*.7,Math.sin(a-.13)*r*.7);c.lineTo(Math.cos(a)*r*1.1,Math.sin(a)*r*1.1);c.lineTo(Math.cos(a+.13)*r*.7,Math.sin(a+.13)*r*.7)}
-  c.fillStyle='#3f7d24';c.fill();circ(c,0,0,r*.76,'#6cbf3c');c.lineWidth=r*.06;c.strokeStyle='#2f5f1a';c.stroke();
-  c.beginPath();for(let i=0;i<7;i++){const a=i/7*TAU+.4,x=Math.cos(a)*r*.42,y=Math.sin(a)*r*.42;c.moveTo(x,y);c.lineTo(x*1.35,y*1.35)}c.lineWidth=r*.07;c.strokeStyle='#4e9a2b';c.lineCap='round';c.stroke();c.lineCap='butt';
+  c.fillStyle=E?'#c23a1e':'#3f7d24';c.fill();circ(c,0,0,r*.76,E?'#ff8a3c':'#6cbf3c');c.lineWidth=r*.06;c.strokeStyle=E?'#8f2410':'#2f5f1a';c.stroke();
+  c.beginPath();for(let i=0;i<7;i++){const a=i/7*TAU+.4,x=Math.cos(a)*r*.42,y=Math.sin(a)*r*.42;c.moveTo(x,y);c.lineTo(x*1.35,y*1.35)}c.lineWidth=r*.07;c.strokeStyle=E?'#e0602a':'#4e9a2b';c.lineCap='round';c.stroke();c.lineCap='butt';
   circ(c,-r*.22,-r*.25,r*.16,'rgba(255,255,255,.4)');c.restore()},
  flor(c,x,y,r,h){const col=['#fff','#ffd23f','#ff9ac1','#b98cff'][((h*40)|0)%4];c.beginPath();for(let i=0;i<5;i++){const a=i/5*TAU,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;c.moveTo(px+r*.7,py);c.arc(px,py,r*.7,0,TAU)}c.fillStyle=col;c.fill();circ(c,x,y,r*.55,'#ffb21f')},
  enfeite(c,d){
@@ -8210,11 +8273,23 @@ const Gulosa={key:'gulosa',
   else if(d.t==='lago'){c.fillStyle='#4aa8d6';c.beginPath();c.ellipse(0,0,r*1.03,r*.73,0,0,TAU);c.fill();c.fillStyle='#6cc8ef';c.beginPath();c.ellipse(0,0,r,r*.7,0,0,TAU);c.fill();
    c.fillStyle='rgba(255,255,255,.35)';c.beginPath();c.ellipse(-r*.3,-r*.3,r*.35,r*.06,-.2,0,TAU);c.fill();
    for(let i=0;i<6;i++){const a=i*1.7+d.ph*5,q=.35+((i*.37+d.ph)%1)*.45,x=Math.cos(a)*r*q,y=Math.sin(a)*r*.68*q;c.beginPath();c.moveTo(x,y);c.arc(x,y,r*.07,a,a+TAU*.88);c.closePath();c.fillStyle='#4fa34a';c.fill()}}
+  else if(d.t==='predio'){c.rotate(-d.rot);const w=r*.72,h=['#d97b5a','#8fa3b5','#e0b15a','#9a86b8'][(d.ph*4)|0];c.fillStyle='rgba(10,10,20,.35)';c.fillRect(-w+r*.16,-w+r*.2,w*2,w*2);
+   c.fillStyle=h;c.fillRect(-w,-w,w*2,w*2);c.lineWidth=r*.09;c.strokeStyle='rgba(255,255,255,.35)';c.strokeRect(-w*.93,-w*.93,w*1.86,w*1.86);
+   c.fillStyle='rgba(20,20,35,.35)';c.fillRect(-w*.6,-w*.6,w*.5,w*.4);circ(c,w*.4,w*.35,w*.28,'rgba(255,255,255,.55)')}
+  else if(d.t==='ilha'){for(const[q,col]of[[1,'#f2dc9a'],[.88,'#6fbf55'],[.5,'#4f9c40']]){c.beginPath();for(let i=0;i<=40;i++){const a=i/40*TAU,w=r*q*(.82+.12*Math.sin(a*3+d.ph*9)+.06*Math.sin(a*7+d.ph*20));c.lineTo(Math.cos(a)*w,Math.sin(a)*w)}c.closePath();c.fillStyle=col;c.fill()}
+   c.rotate(-d.rot);c.beginPath();for(const m of[-.2,.12]){c.moveTo(r*(m-.14),r*.1);c.lineTo(r*m,-r*.2);c.lineTo(r*(m+.14),r*.1)}c.fillStyle='#8a7560';c.fill()}
+  else if(d.t==='sol'){circ(c,0,0,r,'rgba(255,190,60,.16)');circ(c,0,0,r*.85,'rgba(255,190,60,.25)');circ(c,0,0,r*.68,'#ffb52e');circ(c,-r*.08,-r*.08,r*.52,'#ffd75a')}
+  else if(d.t==='planeta'){const col=['#d98a5a','#7fb8e6','#e6c27f','#c56b8f','#7fd1b0'][(d.ph*5)|0],q=r*.62;circ(c,0,0,q,col);
+   c.save();c.beginPath();c.arc(0,0,q,0,TAU);c.clip();c.fillStyle='rgba(255,255,255,.25)';c.fillRect(-q,-q*.5,q*2,q*.25);c.fillRect(-q,q*.15,q*2,q*.18);circ(c,q*.55,q*.55,q*1.05,'rgba(10,5,40,.28)');c.restore();
+   if(d.ph*10%1<.5){c.beginPath();c.ellipse(0,0,r,r*.24,0,-.45,Math.PI+.45);c.lineWidth=r*.09;c.strokeStyle='rgba(255,235,190,.8)';c.stroke()}}
+  else if(d.t==='nebula'){const col=['rgba(255,90,170,.13)','rgba(90,160,255,.13)','rgba(150,90,255,.15)'][(d.ph*3)|0];for(let i=0;i<5;i++){const a=i*1.26+d.ph*6;circ(c,Math.cos(a)*r*.4,Math.sin(a)*r*.3,r*(.35+.2*hash(i,2,d.ph)),col)}}
+  else if(d.t==='galaxia'){const H0=(d.ph*360)|0;c.lineCap='round';for(let m=0;m<2;m++){c.beginPath();for(let i=0;i<=24;i++){const a=i/24*4.4+m*Math.PI,q=r*(.1+.82*i/24);c.lineTo(Math.cos(a)*q,Math.sin(a)*q*.7)}c.lineWidth=r*.24;c.strokeStyle='hsla('+H0+',80%,65%,.25)';c.stroke();c.lineWidth=r*.08;c.strokeStyle='hsla('+H0+',90%,82%,.55)';c.stroke()}c.lineCap='butt';circ(c,0,0,r*.24,'hsla('+H0+',90%,80%,.5)');circ(c,0,0,r*.14,'#fff6d8')}
   else if(d.t==='banco'){c.fillStyle='rgba(30,15,5,.25)';c.fillRect(-r+r*.1,-r*.35+r*.15,r*2,r*.7);c.fillStyle='#b7793f';for(let i=0;i<3;i++)c.fillRect(-r,-r*.35+i*r*.25,r*2,r*.18);c.fillStyle='#6b4a2b';c.fillRect(-r*.85,-r*.42,r*.12,r*.84);c.fillRect(r*.73,-r*.42,r*.12,r*.84)}
   c.restore()},
- // chão de cada cenário (j=LAST+1 é o mato em volta do parque); inv = unidades do mundo por pixel
+ // chão de cada cenário (depois do último vem o mato em volta do parque ou, no Infinito, o nada); inv = unidades do mundo por pixel
  chao(c,s,j,cx,cy,inv){const hw=W/2*inv+4,hh=H/2*inv+4,x0=cx-hw,x1=cx+hw,y0=cy-hh,y1=cy+hh;
-  if(j>LAST){c.fillStyle='#3a7431';c.fillRect(x0,y0,x1-x0,y1-y0);
+  if(j>s.last&&s.inf){c.fillStyle='#030208';c.fillRect(x0,y0,x1-x0,y1-y0);return}
+  if(j>s.last){c.fillStyle='#3a7431';c.fillRect(x0,y0,x1-x0,y1-y0);
    const cs=ARENA*escala(LAST)/5;c.beginPath();
    for(let i=Math.floor(x0/cs);i<=Math.floor(x1/cs);i++)for(let k=Math.floor(y0/cs);k<=Math.floor(y1/cs);k++){const h=hash(i,k,9);if(h<.6){const x=(i+hash(i,k,1))*cs,y=(k+hash(i,k,2))*cs,r=cs*(.2+h*.3);c.moveTo(x+r,y);c.arc(x,y,r,0,TAU)}}
    c.fillStyle='#2d6127';c.fill();return}
@@ -8240,6 +8315,18 @@ const Gulosa={key:'gulosa',
    c.fillStyle='#7cc85a';rr(c,-A,-A,A*2,A*2,A*.02);c.fill();
    const cs=A/16;c.beginPath();cells(cs,5,(x,y,h)=>{if(h<.55)blade(x,y,cs*.16)});c.lineWidth=cs*.03;c.strokeStyle='#5ea843';c.lineCap='round';c.stroke();c.lineCap='butt';
    cells(cs,8,(x,y,h)=>{if(h<.09)Gulosa.flor(c,x,y,cs*.07,h)})}
+  else if(j===4){ // cidade: ruas de asfalto e quarteirões
+   c.fillStyle='#5b5f6b';c.fillRect(-A,-A,A*2,A*2);const T=A/5;
+   if(T/inv>3){c.beginPath();for(let i=-5;i<5;i++)for(let q=-5;q<5;q++)c.rect((i+.12)*T,(q+.12)*T,T*.76,T*.76);c.fillStyle='#b9bcae';c.fill();
+    c.beginPath();for(let i=-4;i<5;i++){c.moveTo(i*T,-A);c.lineTo(i*T,A);c.moveTo(-A,i*T);c.lineTo(A,i*T)}c.setLineDash([T*.09,T*.09]);c.lineWidth=T*.018;c.strokeStyle='#ffe08a';c.stroke();c.setLineDash([])}}
+  else if(j===5){ // planeta Terra: mar com ondinhas
+   c.fillStyle='#3f9fdc';rr(c,-A,-A,A*2,A*2,A*.2);c.fill();
+   const cs=A/14;c.beginPath();cells(cs,21,(x,y,h)=>{if(h<.5&&Math.abs(x)<A*.93&&Math.abs(y)<A*.93){c.moveTo(x-cs*.2,y);c.quadraticCurveTo(x-cs*.1,y-cs*.1,x,y);c.quadraticCurveTo(x+cs*.1,y-cs*.1,x+cs*.2,y)}});c.lineWidth=cs*.035;c.strokeStyle='rgba(255,255,255,.55)';c.stroke()}
+  else if(j>=6){ // espaço: Sistema Solar, Galáxia e o Espaço inteiro
+   c.fillStyle=['#101a4a','#2a1150','#080618'][j-6];rr(c,-A,-A,A*2,A*2,A*.03);c.fill();
+   if(j===6){c.lineWidth=A*.003;c.strokeStyle='rgba(255,255,255,.16)';for(let i=1;i<5;i++){c.beginPath();c.arc(0,0,A*(.3+i*.16),0,TAU);c.stroke()}}
+   if(j===7){c.lineCap='round';for(let m=0;m<3;m++){c.beginPath();for(let i=0;i<=30;i++){const a=i/30*3.6+m*TAU/3,q=A*(.2+.68*i/30);c.lineTo(Math.cos(a)*q,Math.sin(a)*q)}c.lineWidth=A*.16;c.strokeStyle='rgba(190,120,255,.12)';c.stroke();c.lineWidth=A*.06;c.strokeStyle='rgba(255,190,240,.12)';c.stroke()}c.lineCap='butt'}
+   const cs=A/18;for(const[seed,q,col]of[[31+j,.035,'rgba(255,255,255,.85)'],[41+j,.06,['#ffe9a8','#ffc4f0','#a8d8ff'][j-6]]]){c.beginPath();cells(cs,seed,(x,y,h)=>{if(h<.4){const w=cs*q*(.4+h*2);c.moveTo(x+w,y);c.arc(x,y,w,0,TAU)}});c.fillStyle=col;c.fill()}}
   else{ // parque
    c.fillStyle='#94d26f';c.fillRect(-A,-A,A*2,A*2);
    const cs=A/20;c.beginPath();cells(cs,11,(x,y,h)=>{if(h<.45)blade(x,y,cs*.14)});c.lineWidth=cs*.03;c.strokeStyle='#73b852';c.lineCap='round';c.stroke();c.lineCap='butt';
@@ -8250,6 +8337,11 @@ const Gulosa={key:'gulosa',
   else if(j===1){c.lineWidth=A*.02;c.strokeStyle='#c53a3a';rr(c,-A,-A,A*2,A*2,A*.03);c.stroke();
    c.setLineDash([A*.02,A*.016]);c.lineWidth=A*.005;c.strokeStyle='rgba(255,255,255,.85)';rr(c,-A*.96,-A*.96,A*1.92,A*1.92,A*.025);c.stroke();c.setLineDash([])}
   else if(j===2){c.lineWidth=A*.012;c.strokeStyle='#a5733f';rr(c,-A,-A,A*2,A*2,A*.02);c.stroke();c.setLineDash([A*.012,A*.06]);c.lineWidth=A*.03;c.strokeStyle='#7d522a';c.stroke();c.setLineDash([])}
+  else if(j===4){c.lineWidth=A*.03;c.strokeStyle='#d8d4c4';c.strokeRect(-A,-A,A*2,A*2)}
+  else if(j===5){c.lineWidth=A*.035;c.strokeStyle='rgba(200,235,255,.8)';rr(c,-A,-A,A*2,A*2,A*.2);c.stroke()}
+  else if(j===6){c.lineCap='round';c.setLineDash([0,A*.05]);c.lineWidth=A*.03;c.strokeStyle='#9a8f86';rr(c,-A,-A,A*2,A*2,A*.03);c.stroke();c.setLineDash([]);c.lineCap='butt'}
+  else if(j===7){c.lineWidth=A*.03;c.strokeStyle='rgba(200,130,255,.6)';rr(c,-A,-A,A*2,A*2,A*.03);c.stroke()}
+  else if(j===8){c.lineWidth=A*.03;c.strokeStyle='#ffcf3a';rr(c,-A,-A,A*2,A*2,A*.03);c.stroke();c.lineWidth=A*.012;c.strokeStyle='hsl('+(s.t*60%360)+',95%,65%)';c.stroke()}
   else{c.lineCap='round';c.setLineDash([0,A*.035]);c.lineWidth=A*.05;c.strokeStyle='#3c8638';rr(c,-A,-A,A*2,A*2,A*.02);c.stroke();c.setLineDash([]);c.lineCap='butt'}},
  draw(c,s){const p=s.p,z=s.zoom,k=s.k;Gulosa._z=z;
   let ox=0,oy=0;if(s.shake>0){const m=Math.min(1,s.shake*2.5)*9;ox=(R()*2-1)*m;oy=(R()*2-1)*m}
@@ -8266,7 +8358,7 @@ const Gulosa={key:'gulosa',
   c.save();c.translate(W/2,H/2);c.scale(z,z);c.translate(-p.x,-p.y);
   for(let j=k-1;j>=0;j--)Gulosa.chao(c,s,j,p.x,p.y,1/z);
   const hw=W/2/z+20,hh=H/2/z+20,inView=(x,y,r)=>Math.abs(x-p.x)-r<hw&&Math.abs(y-p.y)-r<hh;
-  c.globalAlpha=Math.min(1,s.trans*2);for(const sp of s.spikes)if(inView(sp.x,sp.y,sp.r*1.1))Gulosa.carrapicho(c,sp,s.t);c.globalAlpha=1;
+  c.globalAlpha=Math.min(1,s.trans*2);for(const sp of s.spikes)if(inView(sp.x,sp.y,sp.r*1.1))Gulosa.carrapicho(c,sp,s.t,k);c.globalAlpha=1;
   for(const q of s.parts){c.globalAlpha=clamp(q.l*2,0,1);circ(c,q.x,q.y,q.r,q.c)}c.globalAlpha=1;
   // da menor para a maior; as folhas e moitas cobrem as pequenas
   const list=s.b.filter(b=>!b.del&&inView(b.x,b.y,b.r)).map(b=>({r:b.r,b}));
@@ -8276,7 +8368,8 @@ const Gulosa={key:'gulosa',
   for(const it of list){if(it.me)Gulosa.me(c,s);else if(it.moitas){for(const m of s.moitas)if(inView(m.x,m.y,m.r))Gulosa.moita(c,s,m)}else Gulosa.bolinha(c,s,it.b)}
   for(const q of s.pops){c.globalAlpha=1-q.t/.7;txt(c,q.txt,q.x,q.y-q.t*50/z,(q.big?28:22)/z,q.col||'#fff');c.globalAlpha=1}
   c.restore();c.restore();
-  if(s.mode==='play'&&!(s.dead&&s.deadT>.35)){Gulosa.setas(c,s);Gulosa.hud(c,s)}},
+  if(s.fim){if(!s.dead){const a=clamp(s.fim.t*2,0,1)*clamp((4.6-s.fim.t)*3,0,1);c.save();c.globalAlpha=a;txt(c,'ENGOLINDO O',W/2,70,30,'#fff');txt(c,'ESPAÇO INTEIRO!',W/2,106,36,'hsl('+(s.t*200%360)+',95%,65%)');c.restore()}}
+  else if(s.mode==='play'&&!(s.dead&&s.deadT>.35)){Gulosa.setas(c,s);Gulosa.hud(c,s)}},
  // setas na borda: bravas vindo de fora da tela, a bolinha dourada e a Bolona
  setas(c,s){const p=s.p,z=s.zoom,hw=W/2/z,hh=H/2/z,diag=Math.hypot(hw,hh);
   for(const b of s.b){if(b.del||b.gone||b.born<.4)continue;const boss=b.kind==='chefe',gold=b.kind==='ouro',threat=b.r>p.r*1.1&&!b.sleep;
@@ -8290,26 +8383,29 @@ const Gulosa={key:'gulosa',
    c.restore();c.globalAlpha=1}},
  hud(c,s){const p=s.p,u=p.r/s.S;
   rr(c,W/2-80,22,160,60,22);c.fillStyle='rgba(42,26,14,.75)';c.fill();
-  txt(c,String(Gulosa.mass(s)),W/2,46,32,'#ffd23f',{stroke:false});txt(c,'tamanho',W/2,70,13,'#fff7e2',{stroke:false});
+  txt(c,fmt(Gulosa.mass(s)),W/2,46,32,'#ffd23f',{stroke:false});txt(c,'tamanho',W/2,70,13,'#fff7e2',{stroke:false});
   // quanto falta para o próximo cenário (ou para poder comer a Bolona)
-  const boss=s.k===LAST?s.b.find(b=>b.kind==='chefe'&&!b.del):null;let prog=1,label='';
-  if(s.k<LAST){prog=(u-1)/(CRESCE-1);label='Próximo: '+FASES[s.k+1].n}
+  const boss=s.k===LAST&&!s.inf?s.b.find(b=>b.kind==='chefe'&&!b.del):null;let prog=1,label='';
+  if(s.k<s.last){prog=(u-1)/(CRESCE-1);label='Próximo: '+FASES[s.k+1].n}
+  else if(s.inf){prog=clamp((u*u-1)/(TETO*TETO-1),0,1);label='Espaço engolido: '+Math.floor(prog*100)+'%'}
   else if(boss){const need=boss.r/.9/s.S;prog=(u-1)/(need-1);label=p.r*.9>boss.r?(p.r>=s.S*TETO-.01?'Você já é enorme! Coma a Bolona':'Agora dá para comer a Bolona!'):'Cresça para comer a Bolona'}
   rr(c,W/2-70,88,140,8,4);c.fillStyle='rgba(42,26,14,.6)';c.fill();
   rr(c,W/2-70,88,140*clamp(prog,0,1),8,4);c.fillStyle='#7be36a';c.fill();
   if(label)txt(c,label,W/2,108,12,'#fff',{font:SMALL(12)});
   if(s.tempo){const t=Math.ceil(s.timeLeft);rr(c,W-80,22,62,40,16);c.fillStyle='rgba(42,26,14,.75)';c.fill();txt(c,Math.floor(t/60)+':'+String(t%60).padStart(2,'0'),W-49,43,22,t<=10?'#ff5a4e':'#fff',{stroke:false})}
+  if(s.inf)for(let i=0;i<VIDAS;i++)Gulosa.coracao(c,W-74+i*24,42,10,i<s.vidas);
   Gulosa.somBtn(c);
   if(s.toasts.length){const q=s.toasts[0],a=clamp(Math.min(q.t*4,(2.8-q.t)*4),0,1);c.save();c.globalAlpha=a;c.translate(0,(1-a)*-16);
    rr(c,24,124,W-48,q.sub?56:40,18);c.fillStyle='rgba(42,26,14,.9)';c.fill();
-   txt(c,q.txt,W/2-14,142,18,'#ffd23f',{stroke:false});star(c,W-62,142,8,'#ffcf3a');txt(c,'+'+q.e,W-44,143,16,'#fff',{stroke:false});
+   txt(c,q.txt,W/2-(q.e?14:0),142,18,'#ffd23f',{stroke:false});if(q.e){star(c,W-62,142,8,'#ffcf3a');txt(c,'+'+q.e,W-44,143,16,'#fff',{stroke:false})}
    if(q.sub)txt(c,q.sub,W/2,165,12,'#fff7e2',{stroke:false,font:SMALL(12)});c.restore()}
   if(s.combo>=2&&s.comboT>0){const a=clamp(s.comboT/.4,0,1),pz=1+.25*Math.max(0,s.comboT-1.15);c.save();c.globalAlpha=a;c.translate(W/2,204);c.scale(pz,pz);
    txt(c,'COMBO x'+s.combo,0,0,26,'hsl('+(50-s.combo*8)+',100%,62%)');c.restore()}
   if(s.banner){const q=s.banner,a=clamp(Math.min(q.t*3,(2.6-q.t)*2.5),0,1),n=FASES[q.k].n,sz=Math.min(40,600/n.length);c.save();c.globalAlpha=a;c.translate(W/2,452);c.scale(.8+.2*Math.min(1,q.t*3),.8+.2*Math.min(1,q.t*3));
-   txt(c,'FASE '+(q.k+1)+' DE '+(LAST+1),0,-28,17,'#fff');txt(c,n,0,8,sz,'#ffd23f',{shadow:'#2a1a0e'});c.restore()}
+   txt(c,'FASE '+(q.k+1)+' DE '+(s.last+1),0,-28,17,'#fff');txt(c,n,0,8,sz,'#ffd23f',{shadow:'#2a1a0e'});c.restore()}
   const near=s.b.filter(b=>!b.del&&!b.gone&&b.r>p.r*1.1).length;
   txt(c,s.hidden?'Escondida! As bravas não te veem':near===1?'1 maior que você':near+' maiores que você',W/2,H-30,15,s.hidden?'#a8ff8a':'#fff')},
+ coracao(c,x,y,r,on){c.beginPath();c.moveTo(x,y+r*.9);c.bezierCurveTo(x-r*1.5,y-r*.1,x-r*.8,y-r*1.2,x,y-r*.4);c.bezierCurveTo(x+r*.8,y-r*1.2,x+r*1.5,y-r*.1,x,y+r*.9);c.closePath();c.fillStyle=on?'#ff4d5e':'rgba(42,26,14,.6)';c.fill();c.lineWidth=2.5;c.strokeStyle='#2a1a0e';c.stroke()},
  somBtn(c){const x=28,y=30;circ(c,x,y,17,'rgba(42,26,14,.75)');c.fillStyle='#fff7e2';c.beginPath();c.moveTo(x-9,y-4);c.lineTo(x-5,y-4);c.lineTo(x+1,y-9);c.lineTo(x+1,y+9);c.lineTo(x-5,y+4);c.lineTo(x-9,y+4);c.closePath();c.fill();
   c.lineWidth=2.2;c.lineCap='round';
   if(save.mudo){c.strokeStyle='#ff5a4e';c.beginPath();c.moveTo(x+4,y-5);c.lineTo(x+11,y+5);c.moveTo(x+11,y-5);c.lineTo(x+4,y+5);c.stroke()}
@@ -8321,21 +8417,22 @@ const Gulosa={key:'gulosa',
   txt(c,label,x,y+1,18,sel?'#fff':'#2a1a0e',{stroke:sel?'#2a1a0e':false})},
  menu(c,s){const t=s.t;
   c.fillStyle='rgba(30,15,5,.42)';c.fillRect(0,0,W,H);
-  c.save();c.translate(W/2,92+Math.sin(t*3)*3);c.rotate(-.05);txt(c,'BOLINHA',0,-26,44,'#fff',{shadow:'#2a1a0e'});txt(c,'GULOSA',0,20,52,'#ff7fc4',{shadow:'#2a1a0e'});c.restore();
+  c.save();c.translate(W/2,92+Math.sin(t*3)*3);c.rotate(-.05);txt(c,'BOLINHA',0,-26,44,'#fff',{shadow:'#2a1a0e'});txt(c,'COME-COME',0,20,48,'#ff7fc4',{shadow:'#2a1a0e'});c.restore();
   const best=save[recKey()]||0;
-  txt(c,best?'Recorde '+best+(save.modo?' em 2 minutos':''):'Coma, cresça e chegue no Parque!',W/2,158,17,'#fff');
+  txt(c,best?'Recorde '+fmt(best)+['',' em 2 minutos',' no Infinito'][save.modo|0]:save.modo===2?'Cresça até engolir o espaço inteiro!':'Coma, cresça e chegue no Parque!',W/2,158,17,'#fff');
   rr(c,W-96,14,80,32,16);c.fillStyle='rgba(42,26,14,.75)';c.fill();star(c,W-76,30,10,'#ffcf3a');txt(c,String(save.estrelas|0),W-44,31,18,'#fff',{stroke:false});
   Gulosa.somBtn(c);
   Gulosa.painel(c,178,64,'Modo',ui.kb&&ui.row===0);
-  ['Aventura','2 minutos'].forEach((n,i)=>Gulosa.pilula(c,W/2+(i?78:-78),220,148,n,(save.modo|0)===i));
+  ['Aventura','2 minutos','Infinito'].forEach((n,i)=>Gulosa.pilula(c,70+i*110,220,104,n,(save.modo|0)===i));
   Gulosa.painel(c,248,64,'Dificuldade',ui.kb&&ui.row===1);
   NIVEIS.forEach((n,i)=>Gulosa.pilula(c,70+i*110,290,100,n.n,(save.nivel||2)-1===i));
   Gulosa.painel(c,318,100,'Visual da bolinha',ui.kb&&ui.row===2);
   const z0=Gulosa._z;Gulosa._z=2;
-  VISUAIS.forEach((v,i)=>{const x=52+i*64,y=364,own=(save.estrelas|0)>=v.p,sel=(save.visual|0)===i;
+  VISUAIS.forEach((v,i)=>{const x=38+i*57,y=364,own=liberado(v),sel=(save.visual|0)===i;
    if(sel)circ(c,x,y,25,'rgba(255,207,58,.85)');
    c.save();c.translate(x,y);c.globalAlpha=own?1:.4;Gulosa.blob(c,{ph:i},17,t+i,0,1,'',v.c,{acc:v.acc});c.restore();c.globalAlpha=1;
    if(own)txt(c,v.n,x,402,12,sel?'#ffd23f':'#fff7e2',{stroke:false,font:SMALL(12)});
+   else if(v.premio)txt(c,'Infinito',x,402,12,'#ffd23f',{stroke:false,font:SMALL(12)});
    else{star(c,x-9,402,6,'#ffcf3a');txt(c,String(v.p),x+7,403,15,'#fff7e2',{stroke:false})}});
   Gulosa._z=z0;
   if(ui.msg){rr(c,40,322,W-80,28,14);c.fillStyle='rgba(20,10,4,.92)';c.fill();txt(c,ui.msg.txt,W/2,336,13,'#ffd23f',{stroke:false,font:SMALL(13)})}
@@ -8345,20 +8442,31 @@ const Gulosa={key:'gulosa',
   const pz=1+Math.sin(t*5)*.05;c.save();c.translate(W/2,H-50);c.scale(pz,pz);
   rr(c,-110,-26,220,52,26);c.fillStyle='#2a1a0e';c.fill();rr(c,-110,-30,220,52,26);c.fillStyle='#fff';c.fill();
   txt(c,'Toque para jogar',0,-4,23,'#2a1a0e',{stroke:false});c.restore()},
- card(c,s){const a=clamp((s.deadT-.35)*3,0,1),e=1-Math.pow(1-a,3),win=s.run.venceu,f=SMALL(14);
+ card(c,s){if(s.fim){Gulosa.cardVencedor(c,s);return}
+  const a=clamp((s.deadT-.35)*3,0,1),e=1-Math.pow(1-a,3),win=s.run.venceu,f=SMALL(14);
   c.fillStyle='rgba(20,10,4,'+(.5*a)+')';c.fillRect(0,0,W,H);
   c.save();c.translate(W/2,318+(1-e)*60);c.globalAlpha=a;
   rr(c,-150,-176,300,360,30);c.fillStyle='#2a1a0e';c.fill();rr(c,-150,-184,300,360,30);c.fillStyle=win?'#fff2c2':'#fff7e2';c.fill();
   txt(c,s.msg||'Fim de jogo',0,-148,s.msg&&s.msg.length>12?26:30,win?'#ffb400':'#ff7fc4');
-  txt(c,String(s.score),0,-88,s.score>99999?54:72,'#2a1a0e',{stroke:false});
+  txt(c,fmt(s.score),0,-88,s.score>99999?54:72,'#2a1a0e',{stroke:false});
   txt(c,'maior tamanho',0,-44,16,'#8a6a3a',{stroke:false});
   const best=save[Gulosa.key]||0;
   if(s.newBest){const w=1+Math.sin(s.t*8)*.06;c.save();c.translate(0,-10);c.scale(w,w);txt(c,'NOVO RECORDE!',0,0,24,'#ffcf3a');c.restore()}
-  else txt(c,'Recorde '+best,0,-10,20,'#2a1a0e',{stroke:false});
-  txt(c,(s.k?'Chegou '+FASES[s.k].em:'Ficou no Prato')+(s.tempo?' · modo 2 minutos':''),0,30,14,'#5a4020',{stroke:false,font:f});
+  else txt(c,'Recorde '+fmt(best),0,-10,20,'#2a1a0e',{stroke:false});
+  txt(c,(s.k?'Chegou '+FASES[s.k].em:'Ficou no Prato')+(s.tempo?' · modo 2 minutos':s.inf?' · modo Infinito':''),0,30,14,'#5a4020',{stroke:false,font:f});
   txt(c,'Comeu '+s.run.comeu+' bolinhas · maior combo '+s.run.combo,0,54,14,'#5a4020',{stroke:false,font:f});
   if(s.run.estrelas){star(c,-62,80,8,'#ffcf3a');txt(c,'+'+s.run.estrelas+' nesta partida',8,81,14,'#5a4020',{stroke:false,font:f})}
   if(s.deadT>.7)txt(c,'Toque para jogar de novo',0,140,20,'#ff5a4e',{stroke:false});
+  c.restore();c.globalAlpha=1},
+ cardVencedor(c,s){const a=clamp((s.deadT-.35)*2,0,1),e=1-Math.pow(1-a,3),t=s.t;
+  c.fillStyle='rgba(8,4,24,'+(.88*a)+')';c.fillRect(0,0,W,H);c.save();c.globalAlpha=a;c.translate(W/2,300+(1-e)*60);
+  c.save();c.translate(0,-44);c.rotate(t*.25);for(let i=0;i<12;i++){c.rotate(TAU/12);c.beginPath();c.moveTo(0,0);c.lineTo(-26,-210);c.lineTo(26,-210);c.closePath();c.fillStyle='hsla('+(i*30+t*40)%360+',95%,65%,.22)';c.fill()}c.restore();
+  txt(c,'VERDADEIRO',0,-214,40,'#ffcf3a',{shadow:'#8a5a00'});txt(c,'VENCEDOR!',0,-168,46,'hsl('+(t*90%360)+',95%,68%)',{shadow:'#2a1a0e'});
+  const z0=Gulosa._z;Gulosa._z=2;c.save();c.translate(0,-44+Math.sin(t*3)*5);Gulosa.blob(c,{ph:0},74,t,Math.sin(t),.6,'','#35208a',{acc:'campea'});c.restore();Gulosa._z=z0;
+  txt(c,'Você engoliu o espaço inteiro!',0,68,21,'#fff');
+  rr(c,-150,94,300,58,20);c.fillStyle='#ffcf3a';c.fill();txt(c,'Você ganhou a Bolinha Campeã,',0,113,15,'#2a1a0e',{stroke:false,font:SMALL(15)});txt(c,'com a listra dourada e arco-íris',0,133,15,'#2a1a0e',{stroke:false,font:SMALL(15)});
+  txt(c,'Tamanho '+fmt(s.score)+' · comeu '+s.run.comeu+' bolinhas',0,176,14,'#fff',{font:SMALL(14)});
+  if(s.deadT>2.5)txt(c,'Toque para jogar de novo',0,214,20,'#fff');
   c.restore();c.globalAlpha=1},
  festa(c,s){for(const q of s.confetti){c.save();c.translate(q.x,q.y);c.rotate(q.rot);c.fillStyle=q.c;c.fillRect(-5,-2.5,10,5);c.restore()}}};
 
@@ -8372,7 +8480,7 @@ Gulosa.key=nivel().key;
     const s = game.s;
     sound();
     if (s.mode === 'menu') { if (!kb && G.menuTap && G.menuTap(s, x, y)) return; start(false); beep(660, .1); if (G.downOnStart && !kb) G.down(game.s, x, y); return; }
-    if (s.dead) { if (s.deadT > .7) { start(false); beep(660, .1); } return; }
+    if (s.dead) { if (s.deadT > (s.fim ? 2.5 : .7)) { start(false); beep(660, .1); } return; }
     if (kb) { G.action(s); return; }
     if (G.down) G.down(s, x, y);
   }
@@ -8627,9 +8735,9 @@ const GAME_LIST = [
     tags: ['1 toque', 'Rio'], acc: '#4fe0b0', short: 'Um toque',
     desc: 'Pule de folha em folha no rio. As vitórias-régias andam com a correnteza e afundam se você demorar. Moedas liberam sapos novos.',
     rec: () => ['Recorde', readNum('sapo.best') + ' fileiras'] },
-  { id: 'bolinha-gulosa', name: 'Bolinha Gulosa', mount: mountBolinhaGulosa, thumb: thumbGulosa,
-    tags: ['Arraste', '4 cenários', 'Missões'], acc: '#ff9f43', short: 'Coma e cresça',
-    desc: 'Coma as menores e cresça do prato até o parque, onde mora a Bolona. Fuja das bravas, dê arrancadas, esconda-se nas moitas e cumpra missões para ganhar visuais.',
+  { id: 'bolinha-gulosa', name: 'Bolinha Come-Come', mount: mountBolinhaGulosa, thumb: thumbGulosa,
+    tags: ['Arraste', 'Modo infinito', 'Missões'], acc: '#ff9f43', short: 'Coma e cresça',
+    desc: 'Coma as menores e cresça do prato até o parque, onde mora a Bolona, ou jogue o modo Infinito até engolir o espaço inteiro. Fuja das bravas, dê arrancadas, esconda-se nas moitas e cumpra missões para ganhar visuais.',
     rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] }
 ];
 const GAME_BY_ID = {};
