@@ -547,9 +547,13 @@ const GAME_LIST = [
     desc: 'Coma as menores e cresça do prato até o parque, onde mora a Bolona, ou jogue o modo Infinito até engolir o espaço inteiro. Fuja das bravas, dê arrancadas, esconda-se nas moitas e cumpra missões para ganhar visuais.',
     rec: () => ['Maior tamanho no Normal', String(readNum('gulosa.best'))] },
   { id: 'suba-pelos-trem', name: 'Suba pelos Trem', mount: mountSubaPelosTrem, thumb: thumbTrem,
-    tags: ['3D', 'Corrida', 'Sem fim'], acc: '#ff5a4e', short: 'Pule de trem em trem', isNew: true,
+    tags: ['3D', 'Corrida', 'Sem fim'], acc: '#ff5a4e', short: 'Pule de trem em trem',
     desc: 'Corra pelos trilhos, suba nos trens e pule de um para o outro. Bateu no trem, acabou. Tropeçou duas vezes, o guarda pega. Moedas liberam personagens.',
-    rec: () => ['Recorde', readNum('trem.best') + ' pontos'] }
+    rec: () => ['Recorde', readNum('trem.best') + ' pontos'] },
+  { id: 'tiro-bala', name: 'Tiro-Bala', mount: mountTiroBala, thumb: thumbTiro,
+    tags: ['3D', 'Tiro', '100 na ilha'], acc: '#b45cff', short: 'Você contra 99', isNew: true,
+    desc: 'Você e mais 99 pulam da baleia voadora numa ilha. Ache armas nos baús, construa paredes e rampas, fuja da tempestade e seja a última pessoa de pé.',
+    rec: () => { const m = readNum('tiro.melhor'); return ['Melhor lugar', m ? m + 'º de 100' : '--']; } }
 ];
 const GAME_BY_ID = {};
 GAME_LIST.forEach(g => { GAME_BY_ID[g.id] = g; });
@@ -837,6 +841,28 @@ function thumbTrem(c) {
   g.fillStyle = '#e8a878'; g.beginPath(); g.arc(px - 57, py - 40, 9, 0, 7); g.arc(px + 70, py - 9, 9, 0, 7); g.fill();
   g.fillStyle = '#ff7a1f'; g.beginPath(); g.roundRect(px - 26, py - 8, 52, 56, 18); g.fill(); g.fillStyle = '#2fb7a8'; g.beginPath(); g.roundRect(px - 19, py - 2, 38, 42, 13); g.fill(); g.fillStyle = '#25988c'; g.beginPath(); g.roundRect(px - 13, py + 17, 26, 16, 6); g.fill();
   g.fillStyle = '#e8a878'; g.beginPath(); g.arc(px, py - 28, 25, 0, 7); g.fill(); g.fillStyle = '#e0322f'; g.beginPath(); g.arc(px, py - 33, 26, Math.PI * .95, Math.PI * 2.05); g.fill(); g.beginPath(); g.ellipse(px, py - 27, 19, 8, 0, 0, 7); g.fill();
+}
+
+function thumbTiro(c) {
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  const poly = (f, ...p) => { g.fillStyle = f; g.beginPath(); p.forEach(q => g.lineTo(q[0], q[1])); g.closePath(); g.fill(); }, ball = (f, x, y, a, b, r) => { g.fillStyle = f; g.beginPath(); g.ellipse(x, y, a, b || a, r || 0, 0, 7); g.fill(); }, box = (f, x, y, w, h, r) => { g.fillStyle = f; g.beginPath(); g.roundRect(x, y, w, h, r || 0); g.fill(); };
+  const sky = g.createLinearGradient(0, 0, 0, 230); sky.addColorStop(0, '#2f86dd'); sky.addColorStop(1, '#c5e7fa'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.globalAlpha = .85; [[250, 50, 46], [300, 58, 34], [205, 60, 28], [420, 120, 30], [455, 126, 22]].forEach(([x, y, r]) => ball('#fff', x, y, r, r * .5)); g.globalAlpha = 1;
+  // montanha com neve, morros e casas
+  poly('#7d8593', [330, 235], [455, 78], [585, 235]); poly('#f4f8ff', [455, 78], [494, 126], [472, 118], [456, 136], [438, 116], [417, 126]);
+  ball('#5fae4a', 180, 290, 320, 90); ball('#73c257', 520, 312, 300, 92); g.fillStyle = '#7fcf5f'; g.fillRect(0, 290, W, 70);
+  for (const [x, y, k, col, tel] of [[330, 196, 1, '#f3e2c4', '#c2482f'], [418, 214, .8, '#e9a48c', '#3f6ea8'], [262, 204, .7, '#9fc7d6', '#2f8a78']]) { box(col, x, y, 58 * k, 44 * k); poly(tel, [x - 8 * k, y + 2], [x + 29 * k, y - 28 * k], [x + 66 * k, y + 2]); box('#5b4030', x + 23 * k, y + 20 * k, 13 * k, 24 * k); box('#4f6d86', x + 6 * k, y + 12 * k, 11 * k, 11 * k); box('#4f6d86', x + 42 * k, y + 12 * k, 11 * k, 11 * k); }
+  // tempestade roxa chegando pelo lado
+  const st = g.createLinearGradient(W, 0, W - 190, 0); st.addColorStop(0, 'rgba(110,30,190,.95)'); st.addColorStop(.7, 'rgba(160,80,240,.6)'); st.addColorStop(1, 'rgba(190,120,255,0)'); g.fillStyle = st; g.beginPath(); g.moveTo(W, 0); g.lineTo(W - 130, 0); g.quadraticCurveTo(W - 185, 180, W - 120, H); g.lineTo(W, H); g.fill();
+  g.strokeStyle = '#f0d9ff'; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); [[590, 20], [566, 84], [590, 92], [560, 168]].forEach(q => g.lineTo(q[0], q[1])); g.stroke();
+  // baleia voadora e gente de asa
+  ball('#3a7cbd', 92, 62, 26, 9, -.6); ball('#3f86c9', 170, 72, 74, 34, .06); ball('#e9f3fb', 184, 86, 58, 21, .06); ball('#3a7cbd', 160, 104, 13, 26, .7); box('#c98a4a', 144, 26, 52, 18, 3); box('#ff6a3c', 139, 20, 62, 8, 3); ball('#fff', 218, 68, 8); ball('#1b2430', 220, 69, 4.5);
+  for (const [x, y, k] of [[300, 120, 1], [365, 66, .75], [70, 140, .85]]) { g.lineWidth = 9 * k; ['#ff5a3c', '#ffd23c', '#fff', '#3fb6ff'].forEach((f, i) => { g.strokeStyle = f; g.beginPath(); g.arc(x, y, 22 * k, Math.PI * (1.08 + i * .21), Math.PI * (1.29 + i * .21)); g.stroke(); }); box('#2f4a7c', x - 4 * k, y + 10 * k, 8 * k, 14 * k, 3); ball('#e8b088', x, y + 6 * k, 5 * k); }
+  // personagem com o fuzil
+  g.save(); g.translate(165, 0); box('#2f4a7c', -34, 302, 30, 70, 10); box('#2f4a7c', 6, 302, 30, 70, 10); box('#1f9c8d', -52, 212, 30, 78, 14); box('#ff7a2e', -42, 206, 86, 108, 26); box('#22252e', -40, 298, 82, 14, 4); box('#ffd23c', -7, 298, 16, 14, 3); box('#23b5a4', -30, 208, 12, 92); box('#23b5a4', 22, 208, 12, 92);
+  ball('#e8b088', 2, 164, 46, 49); ball('#e8b088', -43, 168, 9, 12); ball('#4a2a18', -20, 150, 32, 24); ball('#e8b088', 10, 172, 38, 38); ball('#23b5a4', 0, 132, 49, 27); ball('#1b9486', 32, 144, 36, 8, .06); for (const x of [2, 32]) { ball('#fff', x, 166, 10, 13); ball('#22252e', x + 3, 167, 5, 7.5); } g.strokeStyle = '#22252e'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.arc(18, 184, 11, .3, 2.5); g.stroke();
+  g.translate(30, 250); g.rotate(-.1); box('#5f7a4a', -62, -8, 44, 22, 5); box('#4c5568', -24, -12, 78, 28, 6); box('#5f7a4a', 54, -9, 44, 20, 5); box('#1d2026', 98, -5, 36, 9, 3); box('#1d2026', 18, 14, 15, 38, 4); box('#1d2026', -12, 14, 13, 26, 4); box('#1d2026', 0, -26, 32, 13, 4); g.strokeStyle = '#ff7a2e'; g.lineWidth = 24; g.beginPath(); g.moveTo(-62, -20); g.lineTo(-42, 22); g.lineTo(-8, 22); g.stroke(); ball('#e8b088', -4, 22, 13); ball('#e8b088', 70, 13, 13);
+  poly('#ffd23c', [138, -1], [156, -18], [160, -6], [184, -1], [160, 6], [156, 17]); g.restore();
 }
 
 function thumbBairro(c) {
