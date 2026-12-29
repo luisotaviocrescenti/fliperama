@@ -11,7 +11,8 @@ const GAMES = [
   { id: 'torre-bamba', file: 'torre-bamba.html', fn: 'mountTorreBamba' },
   { id: 'pulo-do-sapo', file: 'pulo-do-sapo.html', fn: 'mountPuloDoSapo' },
   { id: 'bolinha-gulosa', file: 'bolinha-gulosa.html', fn: 'mountBolinhaGulosa' },
-  { id: 'suba-pelos-trem', file: 'suba-pelos-trem.html', fn: 'mountSubaPelosTrem' }
+  { id: 'suba-pelos-trem', file: 'suba-pelos-trem.html', fn: 'mountSubaPelosTrem' },
+  { id: 'tiro-bala', file: 'tiro-bala.html', fn: 'mountTiroBala' }
 ];
 
 function once(src, from, to, label) {
