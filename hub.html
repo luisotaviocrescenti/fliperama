@@ -551,9 +551,13 @@ const GAME_LIST = [
     desc: 'Corra pelos trilhos, suba nos trens e pule de um para o outro. Bateu no trem, acabou. Tropeçou duas vezes, o guarda pega. Moedas liberam personagens.',
     rec: () => ['Recorde', readNum('trem.best') + ' pontos'] },
   { id: 'tiro-bala', name: 'Tiro-Bala', mount: mountTiroBala, thumb: thumbTiro,
-    tags: ['3D', 'Tiro', '100 na ilha'], acc: '#b45cff', short: 'Você contra 99', isNew: true,
+    tags: ['3D', 'Tiro', '100 na ilha'], acc: '#b45cff', short: 'Você contra 99',
     desc: 'Você e mais 99 pulam da baleia voadora numa ilha. Ache armas nos baús, construa paredes e rampas, fuja da tempestade e seja a última pessoa de pé.',
-    rec: () => { const m = readNum('tiro.melhor'); return ['Melhor lugar', m ? m + 'º de 100' : '--']; } }
+    rec: () => { const m = readNum('tiro.melhor'); return ['Melhor lugar', m ? m + 'º de 100' : '--']; } },
+  { id: 'fuja-da-fofuxa', name: 'Fuja da Fofuxa', mount: mountFujaDaFofuxa, thumb: thumbFofuxa,
+    tags: ['3D', 'Terror', '5 capítulos'], acc: '#ff5fb4', short: 'Terror em capítulos', isNew: true,
+    desc: 'Uma pelúcia rosa gigante acordou na fábrica de brinquedos. Use o ioiô para abrir portas, esconda-se nos armários e, no último capítulo, corra: ela vem atrás de você.',
+    rec: () => { const n = Math.min(5, readNum('fofuxa.cap')); return ['Capítulos vencidos', n + ' de 5']; } }
 ];
 const GAME_BY_ID = {};
 GAME_LIST.forEach(g => { GAME_BY_ID[g.id] = g; });
@@ -841,6 +845,25 @@ function thumbTrem(c) {
   g.fillStyle = '#e8a878'; g.beginPath(); g.arc(px - 57, py - 40, 9, 0, 7); g.arc(px + 70, py - 9, 9, 0, 7); g.fill();
   g.fillStyle = '#ff7a1f'; g.beginPath(); g.roundRect(px - 26, py - 8, 52, 56, 18); g.fill(); g.fillStyle = '#2fb7a8'; g.beginPath(); g.roundRect(px - 19, py - 2, 38, 42, 13); g.fill(); g.fillStyle = '#25988c'; g.beginPath(); g.roundRect(px - 13, py + 17, 26, 16, 6); g.fill();
   g.fillStyle = '#e8a878'; g.beginPath(); g.arc(px, py - 28, 25, 0, 7); g.fill(); g.fillStyle = '#e0322f'; g.beginPath(); g.arc(px, py - 33, 26, Math.PI * .95, Math.PI * 2.05); g.fill(); g.beginPath(); g.ellipse(px, py - 27, 19, 8, 0, 0, 7); g.fill();
+}
+
+function thumbFofuxa(c) {
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  const poly = (f, ...p) => { g.fillStyle = f; g.beginPath(); p.forEach(q => g.lineTo(q[0], q[1])); g.closePath(); g.fill(); }, el = (f, x, y, a, b, r) => { g.fillStyle = f; g.beginPath(); g.ellipse(x, y, a, b || a, r || 0, 0, 7); g.fill(); }, box = (f, x, y, w, h, r, a) => { g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(a || 0); g.fillStyle = f; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, r || 0); g.fill(); g.restore(); };
+  // corredor da fábrica: teto, paredes listradas e piso xadrez indo para o fundo
+  const X = W * .56, Y = H * .4, k = .2, P = (x, y, q) => [X + (x - X) * q, Y + (y - Y) * q]; g.fillStyle = '#1c0e33'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 9; i++) { const a = 1 / (1 + i * .5), b = 1 / (1 + (i + 1) * .5), f = i % 2, v = 1.35; for (const s of [-60, W + 60]) { poly(f ? '#e0559b' : '#a93c86', P(s, -70, a * v), P(s, -70, b * v), P(s, H * .62, b * v), P(s, H * .62, a * v)); poly(f ? '#2f9fb8' : '#24809c', P(s, H * .62, a * v), P(s, H * .62, b * v), P(s, H + 50, b * v), P(s, H + 50, a * v)); } for (let j = 0; j < 6; j++) { const w = (W + 120) / 6, x = -60 + j * w; poly((i + j) % 2 ? '#ffc94d' : '#f3e6d6', P(x, H + 50, a * v), P(x + w, H + 50, a * v), P(x + w, H + 50, b * v), P(x, H + 50, b * v)); } }
+  const esc = g.createRadialGradient(X, Y + 40, 50, X, Y + 40, W * .6); esc.addColorStop(0, 'rgba(255,90,180,.18)'); esc.addColorStop(.45, 'rgba(30,8,54,.35)'); esc.addColorStop(1, 'rgba(14,4,30,.88)'); g.fillStyle = esc; g.fillRect(0, 0, W, H);
+  // a Fofuxa correndo de braços abertos
+  const x = X, y = Y + 6, s = Math.min(W, H) / 250, E = (f, a, b, r, q, t) => el(f, x + a * s, y + b * s, r * s, (q || r) * s, t), B = (f, a, b, w, h, r, t) => box(f, x + a * s, y + b * s, w * s, h * s, r * s, t);
+  E('rgba(10,0,20,.5)', 0, 152, 76, 11); B('#9b4dff', -34, 92, 30, 34, 9, .2); E('#3ddc62', -30, 130, 14, 20, .3); B('#ffd21f', -52, 138, 38, 18, 7); E('#21b9f5', 22, 102, 17, 24, -.3); B('#ff7a1a', 20, 112, 26, 24, 7, .2); E('#ff3f9f', 40, 128, 22, 12);
+  E('#ff7a1a', -60, 62, 30, 15, .5); B('#ffd21f', -112, 26, 48, 26, 8, .75); E('#ff3f9f', -116, 14, 21); E('#ff3f9f', -132, -4, 7, 13, -.5); E('#ff3f9f', -116, -12, 7, 13); E('#ff3f9f', -100, -4, 7, 13, .5); B('#9b4dff', 34, 50, 52, 26, 8, -.45); E('#3ddc62', 92, 30, 28, 15, -.75); E('#ff3f9f', 114, 10, 21); E('#ff3f9f', 98, -8, 7, 13, -.5); E('#ff3f9f', 114, -16, 7, 13); E('#ff3f9f', 130, -8, 7, 13, .5);
+  E('#ff3f9f', 0, 74, 45, 42); B('#21b9f5', -22, 58, 44, 38, 7); E('#ff2f5e', -6, 73, 8); E('#ff2f5e', 6, 73, 8); B('#ff2f5e', -8, 70, 16, 16, 2, Math.PI / 4);
+  E('#9b4dff', -42, -52, 22, 24); E('#ffb0dd', -42, -52, 12, 14); B('#ffd21f', 22, -76, 40, 44, 9); B('#ff7a1a', 32, -66, 21, 25, 4); E('#21b9f5', -12, -50, 12); E('#3ddc62', 15, -50, 11); E('#ffd21f', 2, -54, 14); B('#ff3f9f', -57, -48, 114, 96, 27);
+  E('#fffdf2', -24, -12, 19); B('#ffe84a', 7, -29, 35, 35, 7); E('#140a1c', -21, -9, 8); B('#140a1c', 16, -17, 14, 14, 3); E('#fff', -24, -13, 3); B('#fff', 18, -15, 4, 4, 1); B('#7a1fc4', -42, -42, 30, 7, 3, .32); B('#7a1fc4', 11, -43, 32, 7, 3, -.32); E('#ff8a3c', -46, 12, 8, 6); B('#ff8a3c', 38, 7, 14, 10, 3);
+  B('#ffd766', -38, 13, 76, 34, 9); B('#2a0420', -35, 16, 70, 28, 7); E('#ff4f6d', 0, 36, 20, 7); for (let i = 0; i < 7; i++) { const a = -27 + i * 9; if (i % 2) { E('#fffbe8', a, 21, 4, 6); B('#fffbe8', a - 3.5, 36, 7, 8, 1.5); } else { B('#fffbe8', a - 4, 16, 8, 9, 1.5); E('#fffbe8', a, 40, 3.6, 4); } }
+  // mão de quem foge com o ioiô
+  box('#21b9f5', W * .1, H * .86, 74, 46, 20, -.5); el('#ffd21f', W * .17, H * .74, 15, 26, .35); el('#21b9f5', W * .195, H * .745, 15, 26, .35); el('#fff', W * .2, H * .745, 6, 11, .35);
 }
 
 function thumbTiro(c) {
